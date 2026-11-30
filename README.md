@@ -42,3 +42,7 @@ Commit verified increments locally. Add the owner-supplied remote URL when
 available and push only when requested. If hosted on GitHub, use standard
 Linux CI runners within the owner's included allowance and set paid overage to
 zero. Run the same checks locally when hosted capacity is unavailable.
+
+See [local validation](docs/local-validation.md) and
+`scripts/benchmark-author-publishing.sql` for PostgreSQL wall/tag query plans
+and concurrent draft contention measurements against the Compose test database.
