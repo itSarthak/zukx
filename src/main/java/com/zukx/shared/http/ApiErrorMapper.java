@@ -7,6 +7,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -22,10 +23,17 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
   public Response toResponse(Exception exception) {
     int status =
         exception instanceof WebApplicationException web ? web.getResponse().getStatus() : 500;
-    return response(status, context);
+    return response(
+        status,
+        context,
+        exception instanceof ValidationException validation ? validation.fields : null);
   }
 
   public static Response response(int status, RoutingContext context) {
+    return response(status, context, null);
+  }
+
+  private static Response response(int status, RoutingContext context, Map<String, String> fields) {
     ErrorDetail details =
         switch (status) {
           case 400 -> new ErrorDetail("INVALID_REQUEST", "The request is invalid.");
@@ -56,7 +64,7 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
         .type(MediaType.APPLICATION_JSON_TYPE)
         .header("Cache-Control", "no-store")
         .header("X-Correlation-Id", correlationId)
-        .entity(new ErrorResponse(details.code(), details.message(), correlationId))
+        .entity(new ErrorResponse(details.code(), details.message(), correlationId, fields))
         .build();
   }
 
@@ -72,5 +80,17 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
 
   private record ErrorDetail(String code, String message) {}
 
-  public record ErrorResponse(String code, String message, String correlationId) {}
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record ErrorResponse(
+      String code, String message, String correlationId, Map<String, String> fieldErrors) {}
+
+  public static final class ValidationException extends WebApplicationException {
+    private final Map<String, String> fields;
+
+    public ValidationException(Map<String, String> fields) {
+      super(422);
+      this.fields = Map.copyOf(fields);
+    }
+  }
 }
