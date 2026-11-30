@@ -30,6 +30,7 @@
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-flyway-postgresql</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-smallrye-openapi</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.nimbusds</groupId><artifactId>nimbus-jose-jwt</artifactId><version>10.11</version></dependency>
     </dependencies>
     <build>
         <plugins>
