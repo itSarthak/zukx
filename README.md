@@ -5,6 +5,10 @@ with `git config core.hooksPath .githooks` and run
 `./mvnw -B checkstyle:check spotless:check` for the same lint and format checks
 as the hook. To format Java, use `./mvnw -B spotless:apply`.
 
+See `.env.example` for the runtime settings. Add a random service signing
+key to the ignored `.env` and use that same key in the frontend. Keep the
+exact Google redirect URI registered for your frontend origin.
+
 Start local infrastructure, initialize the private bucket, and run Quarkus:
 
 ```sh
