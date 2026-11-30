@@ -157,7 +157,7 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
       return "google_auth";
     }
     if (isInside(path, OWNER + "/posts")) {
-      return "owner_posts";
+      return path.endsWith("/draft") ? "owner_draft_save" : "owner_posts";
     }
     if (isInside(path, OWNER + "/assets")) {
       return "owner_media";
