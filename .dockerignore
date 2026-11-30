@@ -1,0 +1,10 @@
+.git/
+.githooks/
+.github/
+target/
+build/
+*.log*
+.env*
+.idea/
+.vscode/
+.DS_Store

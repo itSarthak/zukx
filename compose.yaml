@@ -1,0 +1,89 @@
+name: zukx-author-publishing
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: zukx
+      POSTGRES_USER: zukx
+      POSTGRES_PASSWORD: zukx-local-postgres
+    ports:
+      - "127.0.0.1:${ZUKX_DEV_POSTGRES_PORT:-25432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck: &postgres-health
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  minio:
+    image: &minio-image zukx-minio:2025-10-15
+    pull_policy: never
+    build: &minio-build
+      context: ./containers/minio
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: zukx-local-minio
+      MINIO_ROOT_PASSWORD: zukx-local-minio-pass
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - minio-data:/data
+    healthcheck: &minio-health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/minio/health/ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  minio-init:
+    image: *minio-image
+    pull_policy: never
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set zukx http://minio:9000 zukx-local-minio zukx-local-minio-pass
+        mc mb --ignore-existing zukx/zukx
+        mc anonymous set none zukx/zukx
+  postgres-test:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: zukx_test
+      POSTGRES_USER: zukx_test
+      POSTGRES_PASSWORD: zukx-test-postgres
+    ports:
+      - "127.0.0.1:15432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck: *postgres-health
+  minio-test:
+    profiles: [test]
+    image: *minio-image
+    pull_policy: never
+    build: *minio-build
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: zukx-test-minio
+      MINIO_ROOT_PASSWORD: zukx-test-minio-pass
+    ports:
+      - "127.0.0.1:19000:9000"
+    tmpfs:
+      - /data
+    healthcheck: *minio-health
+  minio-test-init:
+    profiles: [test]
+    image: *minio-image
+    pull_policy: never
+    depends_on:
+      minio-test:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set zukx http://minio-test:9000 zukx-test-minio zukx-test-minio-pass
+        mc mb --ignore-existing zukx/zukx-test
+        mc anonymous set none zukx/zukx-test
+volumes:
+  postgres-data:
+  minio-data:

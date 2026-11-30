@@ -1,0 +1,12 @@
+target/
+*.class
+*.jar
+.gradle/
+build/
+*.log
+.env*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
+*.swp

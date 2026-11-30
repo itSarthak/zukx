@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel)
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/zukx-backend-index.XXXXXXXX")
+trap 'rm -rf "$snapshot"' EXIT
+git -C "$root" checkout-index --all --prefix="$snapshot/"
+cd "$snapshot"
+./mvnw -B checkstyle:check spotless:check
