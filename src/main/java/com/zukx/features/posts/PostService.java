@@ -41,7 +41,8 @@ public class PostService {
   @Inject ObjectMapper json;
 
   @Transactional(rollbackOn = Exception.class)
-  public Draft create(UUID author, UUID id) throws SQLException, IOException {
+  public Draft create(UUID author, UUID id, UUID copyFrom, long sourceRevision)
+      throws SQLException, IOException {
     try (var connection = database.getConnection();
         var insert =
             connection.prepareStatement(
@@ -53,17 +54,70 @@ public class PostService {
       insert.setObject(1, id);
       insert.setObject(2, author);
       if (insert.executeUpdate() == 1) {
-        try (var draft =
-            connection.prepareStatement(
-                "INSERT INTO working_drafts (post_id, author_id, blocks) VALUES (?, ?, CAST(? AS jsonb))")) {
-          draft.setObject(1, id);
-          draft.setObject(2, author);
-          draft.setString(
-              3, "[{\"id\":\"" + UUID.randomUUID() + "\",\"type\":\"text\",\"text\":\"\"}]");
-          draft.executeUpdate();
+        if (copyFrom != null) {
+          copyDraft(connection, author, copyFrom, sourceRevision, id);
+        } else {
+          try (var draft =
+              connection.prepareStatement(
+                  "INSERT INTO working_drafts (post_id, author_id, blocks) VALUES (?, ?, CAST(? AS jsonb))")) {
+            draft.setObject(1, id);
+            draft.setObject(2, author);
+            draft.setString(
+                3, "[{\"id\":\"" + UUID.randomUUID() + "\",\"type\":\"text\",\"text\":\"\"}]");
+            draft.executeUpdate();
+          }
         }
       }
       return read(connection, author, id);
+    }
+  }
+
+  private static void copyDraft(
+      Connection connection, UUID author, UUID source, long revision, UUID destination)
+      throws SQLException {
+    lockRevision(connection, author, source, revision);
+    try (var copy =
+            connection.prepareStatement(
+                """
+                INSERT INTO working_drafts (post_id, author_id, title, description, thumbnail_asset_id,
+                    blocks, tag_labels, canonical_url_override, reader_theme_code, wide, content_format_version)
+                SELECT ?, author_id, title, description, thumbnail_asset_id, blocks, tag_labels,
+                    canonical_url_override, reader_theme_code, wide, content_format_version
+                FROM working_drafts WHERE post_id = ? AND author_id = ?
+                """);
+        var assets =
+            connection.prepareStatement(
+                """
+                INSERT INTO draft_assets (post_id, author_id, asset_id)
+                SELECT ?, author_id, asset_id FROM draft_assets WHERE post_id = ? AND author_id = ?
+                """)) {
+      copy.setObject(1, destination);
+      copy.setObject(2, source);
+      copy.setObject(3, author);
+      copy.executeUpdate();
+      assets.setObject(1, destination);
+      assets.setObject(2, source);
+      assets.setObject(3, author);
+      assets.executeUpdate();
+    }
+  }
+
+  public static int lockRevision(Connection connection, UUID author, UUID post, long revision)
+      throws SQLException {
+    try (var lock =
+        connection.prepareStatement(
+            "SELECT revision, lifecycle_state_code FROM posts WHERE id = ? AND author_id = ? FOR UPDATE")) {
+      lock.setObject(1, post);
+      lock.setObject(2, author);
+      try (var row = lock.executeQuery()) {
+        if (!row.next() || row.getInt("lifecycle_state_code") == 3) {
+          throw new WebApplicationException(404);
+        }
+        if (row.getLong("revision") != revision) {
+          throw new WebApplicationException(412);
+        }
+        return row.getInt("lifecycle_state_code");
+      }
     }
   }
 

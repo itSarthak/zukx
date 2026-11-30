@@ -2,9 +2,11 @@ package com.zukx.features.publishing;
 
 import static com.zukx.shared.security.OwnerIdentity.author;
 
+import com.zukx.features.posts.PostLifecycleService;
 import com.zukx.shared.http.Revision;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.PATCH;
@@ -26,6 +28,7 @@ import java.util.UUID;
 @Produces(MediaType.APPLICATION_JSON)
 public class PublicationResource {
   @Inject PublicationService publications;
+  @Inject PostLifecycleService lifecycle;
 
   @GET
   @Path("/publication")
@@ -69,6 +72,22 @@ public class PublicationResource {
     return response(
         publications.move(
             author(security), id, Revision.require(revision), body == null ? null : body.slug()));
+  }
+
+  @DELETE
+  @Path("/publication")
+  public Response unpublish(
+      @Context SecurityContext security,
+      @PathParam("postId") UUID id,
+      @HeaderParam("If-Match") String revision)
+      throws SQLException, IOException {
+    var draft =
+        lifecycle.apply(
+            author(security),
+            id,
+            Revision.require(revision),
+            PostLifecycleService.Action.UNPUBLISH);
+    return Response.ok(draft).tag(Revision.tag(draft.revision())).build();
   }
 
   private static Response response(PublicationService.Snapshot snapshot) {

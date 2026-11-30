@@ -97,6 +97,59 @@ class PublicationIT {
     }
   }
 
+  @Test
+  void copiesTheWorkingDraftAndAppliesRevisionGuardedLifecycleTransitions() throws Exception {
+    UUID author = OwnerApi.author(database);
+    UUID id = UUID.randomUUID();
+    UUID copyId = UUID.randomUUID();
+    String post = "/posts/" + id;
+    String publication = post + "/publication";
+    try (var http = HttpClient.newHttpClient()) {
+      assertEquals(
+          200,
+          request(http, author, "/posts", "POST", null, "{\"id\":\"" + id + "\"}").statusCode());
+      assertEquals(
+          200,
+          request(http, author, post + "/draft", "PUT", 1L, document("Source", "Original note"))
+              .statusCode());
+      assertEquals(
+          200, request(http, author, publication, "PUT", 2L, "{\"slug\":\"source\"}").statusCode());
+      assertEquals(
+          200,
+          request(http, author, post + "/draft", "PUT", 3L, document("Working", "New note"))
+              .statusCode());
+
+      String copyBody = "{\"id\":\"" + copyId + "\",\"copyFrom\":\"" + id + "\"}";
+      assertEquals(412, request(http, author, "/posts", "POST", 3L, copyBody).statusCode());
+      var copy = request(http, author, "/posts", "POST", 4L, copyBody);
+      assertEquals(200, copy.statusCode());
+      var copied = json.readTree(copy.body());
+      assertEquals(copyId.toString(), copied.path("id").asText());
+      assertEquals("draft", copied.path("status").asText());
+      assertEquals("Working", copied.path("title").asText());
+      assertEquals("New note", copied.path("blocks").get(1).path("text").asText());
+      assertTrue(copied.path("slug").isNull());
+
+      assertEquals(412, request(http, author, publication, "DELETE", 3L, null).statusCode());
+      var unpublished = request(http, author, publication, "DELETE", 4L, null);
+      assertEquals(200, unpublished.statusCode());
+      assertEquals("draft", json.readTree(unpublished.body()).path("status").asText());
+      assertEquals(404, request(http, author, publication, "GET", null, null).statusCode());
+      var archived = request(http, author, post + "/archive", "POST", 5L, null);
+      assertEquals(200, archived.statusCode());
+      assertEquals("archived", json.readTree(archived.body()).path("status").asText());
+      assertEquals(
+          409,
+          request(http, author, post + "/draft", "PUT", 6L, document("Locked", "Note"))
+              .statusCode());
+      assertEquals(200, request(http, author, post + "/restore", "POST", 6L, null).statusCode());
+      assertEquals(204, request(http, author, post, "DELETE", 7L, null).statusCode());
+      assertEquals(404, request(http, author, post, "GET", null, null).statusCode());
+      assertEquals(
+          copied, json.readTree(request(http, author, "/posts", "POST", 4L, copyBody).body()));
+    }
+  }
+
   static String document(String title, String note) {
     return """
         {"title":"%s","description":"Authored description","contentFormatVersion":1,

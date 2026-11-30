@@ -93,7 +93,7 @@ public class DraftService {
       String canonical = canonical(settings.get("canonicalUrlOverride"));
       String[] tags = tags(settings);
       int theme =
-          settings.has("readerThemeCode") ? integer(settings.get("readerThemeCode"), 1, 6) : 1;
+          settings.has("readerThemeCode") ? integer(settings.get("readerThemeCode"), 1, 6) : 2;
       optionalBoolean(settings, "wide");
       UUID thumbnail =
           settings.hasNonNull("thumbnailAssetId") ? uuid(settings.get("thumbnailAssetId")) : null;
@@ -141,22 +141,8 @@ public class DraftService {
 
   public static void lockWritable(Connection connection, UUID author, UUID postId, long revision)
       throws SQLException {
-    try (var lock =
-        connection.prepareStatement(
-            "SELECT revision, lifecycle_state_code FROM posts WHERE id = ? AND author_id = ? FOR UPDATE")) {
-      lock.setObject(1, postId);
-      lock.setObject(2, author);
-      try (var row = lock.executeQuery()) {
-        if (!row.next() || row.getInt("lifecycle_state_code") == 3) {
-          throw new WebApplicationException(404);
-        }
-        if (row.getLong("revision") != revision) {
-          throw new WebApplicationException(412);
-        }
-        if (row.getInt("lifecycle_state_code") == 2) {
-          throw new WebApplicationException(409);
-        }
-      }
+    if (PostService.lockRevision(connection, author, postId, revision) == 2) {
+      throw new WebApplicationException(409);
     }
   }
 
