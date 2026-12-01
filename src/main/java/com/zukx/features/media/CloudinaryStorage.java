@@ -12,6 +12,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -30,36 +31,44 @@ class CloudinaryStorage {
   private final HttpClient http =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
+  private static String requireSetting(Optional<String> value, String name) {
+    return value
+        .map(String::trim)
+        .filter(text -> !text.isEmpty())
+        .orElseThrow(() -> new IllegalStateException("Missing Cloudinary config: " + name));
+  }
+
   private Cloudinary client() {
     return new Cloudinary(
         Map.of(
             "cloud_name",
-            name.orElseThrow(),
+            requireSetting(name, "CLOUDINARY_CLOUD_NAME"),
             "api_key",
-            apiKey.orElseThrow(),
+            requireSetting(apiKey, "CLOUDINARY_API_KEY"),
             "api_secret",
-            secret.orElseThrow(),
+            requireSetting(secret, "CLOUDINARY_API_SECRET"),
             "secure",
             true));
   }
 
   void store(String key, Path path, String mime) throws IOException {
-    var result =
-        client()
-            .uploader()
-            .upload(
-                path.toFile(),
-                Map.of(
-                    "public_id",
-                    key,
-                    "type",
-                    "authenticated",
-                    "overwrite",
-                    false,
-                    "format",
-                    ImageValidation.format(mime)));
-    if (!key.equals(result.get("public_id")) || !"authenticated".equals(result.get("type"))) {
-      throw new IOException("Unexpected storage metadata");
+    var options =
+        new HashMap<String, Object>(
+            Map.of(
+                "public_id",
+                key,
+                "type",
+                "authenticated",
+                "overwrite",
+                false,
+                "format",
+                ImageValidation.format(mime)));
+    var result = client().uploader().upload(path.toFile(), options);
+    Object returnedId = result.get("public_id");
+    Object returnedType = result.get("type");
+    if (!key.equals(returnedId) || !"authenticated".equals(returnedType)) {
+      throw new IOException(
+          "Unexpected storage metadata: public_id=" + returnedId + ", type=" + returnedType);
     }
   }
 
@@ -69,13 +78,14 @@ class CloudinaryStorage {
             .privateDownload(
                 key,
                 ImageValidation.format(mime),
-                Map.of(
-                    "type",
-                    "authenticated",
-                    "resource_type",
-                    "image",
-                    "expires_at",
-                    Instant.now().plusSeconds(45).getEpochSecond()));
+                new HashMap<>(
+                    Map.of(
+                        "type",
+                        "authenticated",
+                        "resource_type",
+                        "image",
+                        "expires_at",
+                        Instant.now().plusSeconds(45).getEpochSecond())));
     var request =
         HttpRequest.newBuilder(URI.create(signed)).timeout(Duration.ofSeconds(15)).GET().build();
     var response = http.send(request, BodyHandlers.ofInputStream());
@@ -87,7 +97,7 @@ class CloudinaryStorage {
   }
 
   void remove(String key) throws IOException {
-    client().uploader().destroy(key, Map.of("type", "authenticated"));
+    client().uploader().destroy(key, new HashMap<>(Map.of("type", "authenticated")));
   }
 
   @PreDestroy

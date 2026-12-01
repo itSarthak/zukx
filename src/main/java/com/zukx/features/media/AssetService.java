@@ -12,9 +12,12 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 @ApplicationScoped
 public class AssetService {
+  private static final Logger LOG = Logger.getLogger(AssetService.class);
+
   @Inject AgroalDataSource database;
   @Inject MinioStorage minio;
   @Inject CloudinaryStorage cloud;
@@ -33,6 +36,7 @@ public class AssetService {
         default -> throw new IllegalArgumentException();
       }
     } catch (Exception failure) {
+      LOG.errorf(failure, "Asset upload failed for provider=%s key=%s mime=%s", provider, key, mime);
       throw new WebApplicationException(503);
     }
     try (var connection = database.getConnection();
@@ -81,6 +85,7 @@ public class AssetService {
       Thread.currentThread().interrupt();
       throw new WebApplicationException(503);
     } catch (Exception failure) {
+      LOG.errorf(failure, "Asset read failed for key=%s", asset.key());
       throw new WebApplicationException(503);
     }
     StreamingOutput bytes =
