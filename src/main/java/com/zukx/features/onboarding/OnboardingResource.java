@@ -7,6 +7,7 @@ import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.SecurityContext;
@@ -31,6 +32,13 @@ public class OnboardingResource {
     return onboarding.save(author(security), update);
   }
 
+  @GET
+  @Path("/handle")
+  public HandleAvailability checkHandle(
+      @Context SecurityContext security, @QueryParam("handle") String handle) throws SQLException {
+    return new HandleAvailability(onboarding.isHandleAvailable(author(security), handle));
+  }
+
   @POST
   @Path("/handle")
   public OnboardingService.Profile claim(@Context SecurityContext security, Handle request)
@@ -49,4 +57,6 @@ public class OnboardingResource {
   }
 
   public record Handle(String handle) {}
+
+  public record HandleAvailability(boolean available) {}
 }

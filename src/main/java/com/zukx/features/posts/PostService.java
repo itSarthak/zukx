@@ -121,12 +121,6 @@ public class PostService {
     }
   }
 
-  public Draft get(UUID author, UUID id) throws SQLException, IOException {
-    try (var connection = database.getConnection()) {
-      return read(connection, author, id);
-    }
-  }
-
   public Draft read(Connection connection, UUID author, UUID id) throws SQLException, IOException {
     try (var query = connection.prepareStatement(DETAIL + " AND p.id = ?")) {
       query.setObject(1, author);

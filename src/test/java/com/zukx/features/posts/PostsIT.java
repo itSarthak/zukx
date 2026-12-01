@@ -1,8 +1,11 @@
 package com.zukx.features.posts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zukx.support.OwnerApi;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -46,13 +49,14 @@ class PostsIT {
       assertEquals("text", draft.path("blocks").get(0).path("type").asText());
       assertEquals("\"revision-1\"", first.get().headers().firstValue("etag").orElseThrow());
       String path = "/posts/" + id;
-      assertEquals(
-          draft,
-          json.readTree(
-              http.send(
-                      OwnerApi.request(base, key, owner, path).GET().build(),
-                      BodyHandlers.ofString())
-                  .body()));
+      var response =
+          http.send(
+              OwnerApi.request(base, key, owner, path).GET().build(), BodyHandlers.ofString());
+      assertEquals("\"revision-1\"", response.headers().firstValue("etag").orElseThrow());
+      var detail = (ObjectNode) json.readTree(response.body());
+      assertTrue(detail.remove("publication").isNull());
+      assertFalse(detail.remove("pendingReaderChanges").booleanValue());
+      assertEquals(draft, detail);
       assertEquals(
           404,
           http.send(

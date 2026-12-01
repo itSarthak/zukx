@@ -2,6 +2,7 @@ package com.zukx.features.posts;
 
 import static com.zukx.shared.security.OwnerIdentity.author;
 
+import com.zukx.features.publishing.PublicationService;
 import com.zukx.shared.http.Revision;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @Produces(MediaType.APPLICATION_JSON)
 public class PostResource {
   @Inject PostService posts;
+  @Inject PublicationService publications;
   @Inject PostLifecycleService lifecycle;
   @Inject FeaturedPostService featured;
 
@@ -53,7 +55,8 @@ public class PostResource {
   @Path("/{id}")
   public Response get(@Context SecurityContext security, @PathParam("id") UUID id)
       throws SQLException, IOException {
-    return response(posts.get(author(security), id));
+    var detail = publications.postDetail(author(security), id);
+    return Response.ok(detail).tag(Revision.tag(detail.draft().revision())).build();
   }
 
   @POST

@@ -1,9 +1,11 @@
 package com.zukx.features.publishing;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zukx.features.drafts.DraftService;
 import com.zukx.features.posts.PostService;
+import com.zukx.features.posts.PostService.Draft;
 import com.zukx.shared.http.ApiErrorMapper;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -39,6 +41,35 @@ public class PublicationService {
   public Snapshot get(UUID author, UUID post) throws SQLException, IOException {
     try (var connection = database.getConnection()) {
       return read(connection, author, post);
+    }
+  }
+
+  @Transactional(rollbackOn = Exception.class)
+  public PostDetail postDetail(UUID author, UUID post) throws SQLException, IOException {
+    try (var connection = database.getConnection();
+        var transaction = connection.createStatement()) {
+      // Read the draft, live snapshot, and ordered tags at the same database revision.
+      transaction.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      var draft = posts.read(connection, author, post);
+      if (!"published".equals(draft.status())) {
+        return new PostDetail(draft, null, false);
+      }
+      var live = read(connection, author, draft);
+      var metadata =
+          new LiveMetadata(
+              live.slug(),
+              live.firstPublishedAt(),
+              live.title(),
+              live.description(),
+              live.summary(),
+              live.coverAssetId(),
+              live.canonicalUrl(),
+              live.readerThemeCode(),
+              live.wide(),
+              live.tags(),
+              live.publicUrl(),
+              live.privateAccount());
+      return new PostDetail(draft, metadata, live.pendingReaderChanges());
     }
   }
 
@@ -230,7 +261,12 @@ public class PublicationService {
 
   private Snapshot read(Connection connection, UUID author, UUID post)
       throws SQLException, IOException {
-    var draft = posts.read(connection, author, post);
+    return read(connection, author, posts.read(connection, author, post));
+  }
+
+  private Snapshot read(Connection connection, UUID author, Draft draft)
+      throws SQLException, IOException {
+    UUID post = draft.id();
     try (var query =
         connection.prepareStatement(
             """
@@ -298,6 +334,23 @@ public class PublicationService {
       return tags;
     }
   }
+
+  public record PostDetail(
+      @JsonUnwrapped Draft draft, LiveMetadata publication, boolean pendingReaderChanges) {}
+
+  public record LiveMetadata(
+      String slug,
+      OffsetDateTime firstPublishedAt,
+      String title,
+      String description,
+      String summary,
+      UUID coverAssetId,
+      String canonicalUrl,
+      int readerThemeCode,
+      boolean wide,
+      List<Tag> tags,
+      String publicUrl,
+      boolean privateAccount) {}
 
   public record Tag(String slug, String label) {}
 

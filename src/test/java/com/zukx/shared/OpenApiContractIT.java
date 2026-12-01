@@ -38,7 +38,7 @@ class OpenApiContractIT {
               Map.entry("/api/v1/me", List.of("get")),
               Map.entry("/api/v1/me/onboarding", List.of("patch")),
               Map.entry("/api/v1/me/onboarding/sample-complete", List.of("post")),
-              Map.entry("/api/v1/me/handle", List.of("post")),
+              Map.entry("/api/v1/me/handle", List.of("get", "post")),
               Map.entry("/api/v1/me/profile", List.of("patch")),
               Map.entry("/api/v1/me/visibility", List.of("patch")),
               Map.entry("/api/v1/me/posts", List.of("get", "post")),

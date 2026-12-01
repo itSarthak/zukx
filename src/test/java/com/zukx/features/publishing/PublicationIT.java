@@ -37,6 +37,10 @@ class PublicationIT {
       assertEquals(
           200,
           request(http, author, "/posts", "POST", null, "{\"id\":\"" + id + "\"}").statusCode());
+      var blank = json.readTree(request(http, author, post, "GET", null, null).body());
+      assertTrue(blank.path("publication").isNull());
+      assertTrue(blank.path("pendingReaderChanges").isBoolean());
+      assertFalse(blank.path("pendingReaderChanges").asBoolean());
       var rejected =
           request(http, author, post + "/publication", "PUT", 1L, "{\"slug\":\"first-name\"}");
       assertEquals(422, rejected.statusCode());
@@ -71,6 +75,8 @@ class PublicationIT {
       var live =
           json.readTree(request(http, author, post + "/publication", "GET", null, null).body());
       assertFalse(live.path("pendingReaderChanges").asBoolean());
+      var privateEdit = json.readTree(request(http, author, post, "GET", null, null).body());
+      assertFalse(privateEdit.path("pendingReaderChanges").asBoolean());
       assertEquals(
           200,
           request(
@@ -81,6 +87,13 @@ class PublicationIT {
                   4L,
                   document("New working title", "New private note"))
               .statusCode());
+      var detail = request(http, author, post, "GET", null, null);
+      assertEquals("\"revision-5\"", detail.headers().firstValue("etag").orElseThrow());
+      var working = json.readTree(detail.body());
+      assertEquals("New working title", working.path("title").asText());
+      assertEquals("Live title", working.path("publication").path("title").asText());
+      assertEquals(date, working.path("publication").path("firstPublishedAt").asText());
+      assertTrue(working.path("pendingReaderChanges").asBoolean());
       var moved =
           json.readTree(
               request(http, author, post + "/slug", "PATCH", 5L, "{\"slug\":\"moved-name\"}")

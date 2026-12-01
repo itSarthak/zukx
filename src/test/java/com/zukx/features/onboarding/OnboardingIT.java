@@ -64,8 +64,14 @@ class OnboardingIT {
               .path("intendedUseCodes")
               .size());
       String handle = "mira-" + id.toString().substring(0, 8);
+      assertEquals(422, send(client, id, "GET", "/handle?handle=ab", null).statusCode());
+      var beforeClaim = body(send(client, id, "GET", "/handle?handle=" + handle, null));
+      assertTrue(beforeClaim.path("available").asBoolean());
       var claimed = body(send(client, id, "POST", "/handle", "{\"handle\":\"" + handle + "\"}"));
       assertEquals(handle, claimed.path("handle").asText());
+      UUID other = seedAuthor();
+      var taken = body(send(client, other, "GET", "/handle?handle=" + handle, null));
+      assertEquals(false, taken.path("available").asBoolean());
       assertEquals(4, claimed.path("setupStep").intValue());
       var completed = body(send(client, id, "POST", "/onboarding/sample-complete", "{}"));
       assertTrue(completed.path("sampleCompleted").asBoolean());

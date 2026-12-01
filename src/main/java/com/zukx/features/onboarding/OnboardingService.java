@@ -48,6 +48,24 @@ public class OnboardingService {
     }
   }
 
+  public boolean isHandleAvailable(UUID author, String requested) throws SQLException {
+    String normalized = requested == null ? "" : requested.strip().toLowerCase(Locale.ROOT);
+    if (!normalized.matches("[a-z][a-z0-9-]{2,29}")) {
+      throw new WebApplicationException(422);
+    }
+
+    try (var connection = database.getConnection()) {
+      try (var statement =
+          connection.prepareStatement("SELECT 1 FROM authors WHERE handle = ? AND id <> ?")) {
+        statement.setString(1, normalized);
+        statement.setObject(2, author);
+        try (var row = statement.executeQuery()) {
+          return !row.next();
+        }
+      }
+    }
+  }
+
   @Transactional
   public Profile claim(UUID author, String requested) throws SQLException {
     String normalized = requested == null ? "" : requested.strip().toLowerCase(Locale.ROOT);
