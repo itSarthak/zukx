@@ -268,6 +268,63 @@ public class ReaderQueries {
     }
   }
 
+  @Transactional(rollbackOn = Exception.class)
+  public SitemapPayload sitemap() throws SQLException {
+    try (var connection = database.getConnection()) {
+      readSnapshot(connection);
+      var authors = new ArrayList<SitemapAuthor>();
+      try (var query =
+          connection.prepareStatement(
+              """
+              SELECT handle
+              FROM authors
+              WHERE visibility_code = 1
+                AND sample_completed = true
+                AND handle IS NOT NULL
+              ORDER BY handle
+              LIMIT 45000
+              """)) {
+        try (var rows = query.executeQuery()) {
+          while (rows.next()) {
+            authors.add(new SitemapAuthor(rows.getString("handle")));
+          }
+        }
+      }
+
+      var posts = new ArrayList<SitemapPost>();
+      try (var query =
+          connection.prepareStatement(
+              """
+              SELECT a.handle, p.slug, p.first_published_at, l.published_at
+              FROM posts p
+              JOIN authors a ON a.id = p.author_id
+              JOIN publications l ON p.id = l.post_id AND p.author_id = l.author_id
+              WHERE a.visibility_code = 1
+                AND a.sample_completed = true
+                AND a.handle IS NOT NULL
+                AND p.lifecycle_state_code = 1
+                AND p.slug IS NOT NULL
+                AND p.first_published_at IS NOT NULL
+                AND l.canonical_url_override IS NULL
+              ORDER BY p.first_published_at DESC
+              LIMIT 45000
+              """)) {
+        try (var rows = query.executeQuery()) {
+          while (rows.next()) {
+            var publishedAt = rows.getObject("first_published_at", OffsetDateTime.class);
+            var republishedAt = rows.getObject("published_at", OffsetDateTime.class);
+            posts.add(
+                new SitemapPost(
+                    rows.getString("handle"),
+                    rows.getString("slug"),
+                    republishedAt != null ? republishedAt : publishedAt));
+          }
+        }
+      }
+      return new SitemapPayload(authors, posts);
+    }
+  }
+
   public sealed interface Result permits Wall, Article, Missing, Notice {}
 
   public record Missing(String state) implements Result {
@@ -319,4 +376,10 @@ public class ReaderQueries {
       List<Tag> tags,
       JsonNode blocks)
       implements Result {}
+
+  public record SitemapAuthor(String handle) {}
+
+  public record SitemapPost(String handle, String slug, OffsetDateTime lastModified) {}
+
+  public record SitemapPayload(List<SitemapAuthor> authors, List<SitemapPost> posts) {}
 }
