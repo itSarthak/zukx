@@ -17,7 +17,7 @@ public class OnboardingService {
       """
       SELECT id, email, handle, first_name, last_name, referral_source,
              intended_use_codes, setup_step, sample_completed, bio, visibility_code,
-             profile_image_asset_id, wall_cover_asset_id
+             profile_image_asset_id, wall_cover_asset_id, live_activity_toasts
         FROM authors WHERE id = ?
       """;
   @Inject AgroalDataSource database;
@@ -193,7 +193,8 @@ public class OnboardingService {
             profile.getString("bio"),
             profile.getInt("visibility_code") == 1 ? "public" : "private",
             profile.getObject("profile_image_asset_id", UUID.class),
-            profile.getObject("wall_cover_asset_id", UUID.class));
+            profile.getObject("wall_cover_asset_id", UUID.class),
+            profile.getBoolean("live_activity_toasts"));
       }
     }
   }
@@ -218,5 +219,6 @@ public class OnboardingService {
       String bio,
       String visibility,
       UUID profileImageAssetId,
-      UUID wallCoverAssetId) {}
+      UUID wallCoverAssetId,
+      boolean liveActivityToasts) {}
 }

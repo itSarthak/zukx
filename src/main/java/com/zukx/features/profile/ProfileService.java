@@ -32,6 +32,10 @@ public class ProfileService {
     }
     JsonNode imageField = request.get("profileImageAssetId");
     JsonNode coverField = request.get("wallCoverAssetId");
+    JsonNode toastsField = request.get("liveActivityToasts");
+    if (toastsField != null && !toastsField.isBoolean()) {
+      throw new WebApplicationException(422);
+    }
     UUID image = assetId(imageField);
     UUID cover = assetId(coverField);
 
@@ -42,7 +46,8 @@ public class ProfileService {
             UPDATE authors SET
                 bio = CASE WHEN ? THEN ? ELSE bio END,
                 profile_image_asset_id = CASE WHEN ? THEN ? ELSE profile_image_asset_id END,
-                wall_cover_asset_id = CASE WHEN ? THEN ? ELSE wall_cover_asset_id END
+                wall_cover_asset_id = CASE WHEN ? THEN ? ELSE wall_cover_asset_id END,
+                live_activity_toasts = CASE WHEN ? THEN ? ELSE live_activity_toasts END
             WHERE id = ?
             """)) {
       requireOwnedImages(connection, author, image, cover);
@@ -52,7 +57,9 @@ public class ProfileService {
       statement.setObject(4, image);
       statement.setBoolean(5, coverField != null);
       statement.setObject(6, cover);
-      statement.setObject(7, author);
+      statement.setBoolean(7, toastsField != null);
+      statement.setBoolean(8, toastsField != null && toastsField.booleanValue());
+      statement.setObject(9, author);
       if (statement.executeUpdate() == 0) {
         throw new WebApplicationException(404);
       }
