@@ -38,6 +38,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerResponseFilter {
   private static final String OWNER = "/api/v1/me";
   private static final String INTERNAL = "/api/v1/internal";
+  private static final String POSTS = "/api/v1/posts";
   private static final String ISSUER = "zukx-frontend";
   private static final String AUDIENCE = "zukx-backend";
   private static final long MAX_ASSERTION_AGE = 60;
@@ -74,17 +75,23 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
     context.put(ApiErrorMapper.OPERATION, operation(path));
     boolean owner = isInside(path, OWNER);
     boolean internal = isInside(path, INTERNAL);
-    if (!owner && !internal) {
+    // Engagement routes are service-only. Reads may be anonymous (no subject); writes need one.
+    boolean engagement = isInside(path, POSTS);
+    if (!owner && !internal && !engagement) {
       return;
     }
     JsonNode claims = verify(request.getHeaderString("Authorization"));
     String authorId = claims == null ? "" : claims.path("sub").asText("");
-    if (claims == null || (owner && !UUID.matcher(authorId).matches())) {
+    boolean validSubject = UUID.matcher(authorId).matches();
+    boolean anonymousRead =
+        engagement && claims != null && !claims.has("sub") && "GET".equals(request.getMethod());
+    if (claims == null || ((owner || engagement) && !validSubject && !anonymousRead)) {
       request.abortWith(ApiErrorMapper.response(401, context));
       return;
     }
     boolean secure = request.getSecurityContext().isSecure();
-    request.setSecurityContext(new VerifiedIdentity(owner ? authorId : ISSUER, secure, owner));
+    boolean account = (owner || engagement) && validSubject;
+    request.setSecurityContext(new VerifiedIdentity(account ? authorId : ISSUER, secure, account));
   }
 
   @Override
@@ -155,6 +162,20 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
   private static String operation(String path) {
     if (isInside(path, INTERNAL + "/auth/google")) {
       return "google_auth";
+    }
+    if (isInside(path, POSTS)) {
+      return path.contains("/comments")
+          ? "engagement_comments"
+          : path.endsWith("/like") ? "engagement_like" : "engagement_read";
+    }
+    if (isInside(path, OWNER + "/bookmarks")) {
+      return "engagement_bookmarks";
+    }
+    if (isInside(path, OWNER + "/notifications")) {
+      return "engagement_notifications";
+    }
+    if (isInside(path, OWNER + "/viewer")) {
+      return "engagement_viewer";
     }
     if (isInside(path, OWNER + "/posts")) {
       return path.endsWith("/draft") ? "owner_draft_save" : "owner_posts";

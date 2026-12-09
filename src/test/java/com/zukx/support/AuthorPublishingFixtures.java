@@ -16,11 +16,12 @@ public final class AuthorPublishingFixtures {
   public static String serviceAssertion(String key, String audience, String authorId)
       throws GeneralSecurityException {
     long now = Instant.now().getEpochSecond();
+    String subject = authorId == null ? "" : "\"sub\":\"" + authorId + "\",";
     String claims =
         """
-        {"iss":"zukx-frontend","aud":"%s","sub":"%s","iat":%d,"exp":%d}
+        {"iss":"zukx-frontend","aud":"%s",%s"iat":%d,"exp":%d}
         """
-            .formatted(audience, authorId, now, now + 45);
+            .formatted(audience, subject, now, now + 45);
     String payload = encode("{\"alg\":\"HS256\",\"typ\":\"JWT\"}") + "." + encode(claims);
     var mac = Mac.getInstance("HmacSHA256");
     mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));

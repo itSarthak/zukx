@@ -23,10 +23,18 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
   public Response toResponse(Exception exception) {
     int status =
         exception instanceof WebApplicationException web ? web.getResponse().getStatus() : 500;
-    return response(
-        status,
-        context,
-        exception instanceof ValidationException validation ? validation.fields : null);
+    Response response =
+        response(
+            status,
+            context,
+            exception instanceof ValidationException validation ? validation.fields : null);
+    if (exception
+        instanceof com.zukx.features.engagement.api.EngagementErrors.RateLimitedException limited) {
+      return Response.fromResponse(response)
+          .header("Retry-After", limited.retryAfterSeconds())
+          .build();
+    }
+    return response;
   }
 
   public static Response response(int status, RoutingContext context) {
