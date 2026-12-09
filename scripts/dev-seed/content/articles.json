@@ -1,0 +1,1282 @@
+[
+ {
+  "title": "Why I Stopped Answering Email Before 11 a.m.",
+  "subtitle": "Four months, one stubborn calendar block, and the surprising thing that happened to my afternoons.",
+  "summary": "A product manager tests a no-email morning and tracks what changes. The results were less dramatic than the hype, but real.",
+  "tags": [
+   "productivity",
+   "career"
+  ],
+  "sections": [
+   {
+    "heading": "The experiment",
+    "paragraphs": [
+     "In March I blocked 8:00 to 11:00 every weekday and called it deep work. No inbox, no chat, phone in a drawer. I expected panic. What I got was a strange quiet that felt like the first day of a vacation, followed by a nagging worry that someone, somewhere, was angry at me.",
+     "I kept a tally in a paper notebook: emails I would have answered, and emails that turned out to matter. Over 61 working days I logged 214 messages that arrived in the window. Only nine needed a reply before noon. Nine. The other 205 were still fine at 11:05."
+    ]
+   },
+   {
+    "heading": "What actually changed",
+    "paragraphs": [
+     "My output on the quarterly roadmap doc doubled, which sounds impressive until you admit the doc had been stuck for three weeks. The real gain was mood. I stopped starting the day by absorbing other people's urgency, and I noticed I was nicer in standups.",
+     "The cost was a small number of awkward moments. A designer waited two hours for an answer on a color token, and my manager once pinged me three times. I fixed that with a single rule, explained below, and a short note pinned to the top of our team channel so nobody had to guess."
+    ]
+   },
+   {
+    "heading": "The one rule that made it stick",
+    "paragraphs": [
+     "I told my team that anything truly urgent should be a phone call, and I would pick up. In four months that happened twice, and I was glad to be reachable for exactly that reason, since a phone call felt proportionate.",
+     "If you try this, announce it first, pick a window you can defend, and review after a month. Mine moved from 8 to 11 down to 8 to 10:30, because a hard rule that bends a little survives longer than one that snaps. A hard rule that bends a little survives longer than one that snaps, and so far this one has not snapped once."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "My Grandmother's Lentil Soup, Written Down at Last",
+  "subtitle": "She never measured anything. I stood next to her with a notebook and a kitchen scale for an entire Sunday.",
+  "summary": "A recipe told as a story of one Sunday in a small kitchen, with real quantities finally recorded for a dish that lived in someone's hands.",
+  "tags": [
+   "food",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "A recipe with no numbers",
+    "paragraphs": [
+     "When I asked her how much cumin, she cupped her palm and said, this much, for a family. My family of four and her family of nine are different families, I pointed out. She laughed and told me to taste. That was the whole instruction manual for forty years of soup.",
+     "So I brought a scale and a notebook. Each time her hand went into a jar, I asked her to pause, then weighed what she held. She found this ridiculous and also, I think, a little moved, and by noon she was pausing before each pinch without being asked, narrating every ingredient."
+    ]
+   },
+   {
+    "heading": "What went into the pot",
+    "paragraphs": [
+     "For six bowls: 300 grams of brown lentils, rinsed twice, one large onion diced fine, three cloves of garlic, two carrots, a heaped teaspoon of cumin, half a teaspoon of turmeric, and a tablespoon of tomato paste fried in olive oil until it darkens at the edges.",
+     "Add 1.4 liters of water and simmer 35 minutes. The secret, she says, is the last step: a spoonful of lemon juice and a pinch of salt after cooking, never before. Salt early and the lentils stay stubborn, she insists, and she refuses to discuss it any further than that."
+    ]
+   },
+   {
+    "heading": "Eating it with her",
+    "paragraphs": [
+     "We ate at her small table with torn bread. She tasted mine the following week, over video call, and pronounced it nearly right. Too thin, she said. Cook it ten minutes more with the lid off. She also reminded me to stir from the bottom, because lentils settle and scorch when no one is watching.",
+     "I wrote that down too. The notebook now holds her instructions and my corrections side by side, which seems like the correct way to inherit a recipe, with the stains and arguments left in. My grandmother added a line at the bottom in her own handwriting: do not forget to sit down and eat."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "How B-Trees Keep Your Database Fast",
+  "subtitle": "A plain-language tour of the data structure hiding behind nearly every index you have ever created.",
+  "summary": "An explainer on why databases use B-trees instead of binary trees, with a worked example of how few disk reads a lookup actually needs.",
+  "tags": [
+   "software",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "The problem is the disk, not the CPU",
+    "paragraphs": [
+     "A binary search tree with a million keys is about 20 levels deep. If each level lives on a different disk page, that is 20 reads for one lookup. On a spinning disk at roughly 10 milliseconds per seek, you have just spent 200 milliseconds finding a single row. The arithmetic is unforgiving, and it explains why naive tree structures never survive contact with real storage.",
+     "Databases care less about comparisons and more about page reads. The goal becomes making every node as wide as a page, so one read narrows the search by hundreds of keys instead of two, which is the whole trick. That small change in thinking explains the entire design."
+    ]
+   },
+   {
+    "heading": "Wide nodes, shallow trees",
+    "paragraphs": [
+     "A typical B-tree node on an 8 kilobyte page holds roughly 400 keys. With a branching factor near 400, three levels reach 64 million rows, and four levels reach about 25 billion. The top two levels usually stay cached in memory, so a lookup often costs one or two real disk reads.",
+     "Inserts keep the tree balanced by splitting a full node into two and pushing the middle key up. The tree grows from the root, not the leaves, which is why every path has equal length. A lookup never takes a surprise detour down a long skinny branch."
+    ]
+   },
+   {
+    "heading": "What this means when you design an index",
+    "paragraphs": [
+     "Range scans are cheap because leaf pages are linked in order. That is why an index on created_at makes a date filter fast, and why a leading wildcard search ignores it entirely, since the sorted order can no longer help you at all.",
+     "Random UUID primary keys scatter inserts across all pages and cause constant splits. Time-ordered keys append to the right edge instead. Same structure, very different behavior, and now you know why. If a table grows slowly and writes feel sluggish, look at your key choice before you blame the hardware."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Three Days in Lisbon on 120 Euros a Day",
+  "subtitle": "Where the money went, where it did not need to go, and the pastry that cost 1.30.",
+  "summary": "A frank budget breakdown of a long weekend in Lisbon, with specific prices, neighborhoods, and two splurges worth making.",
+  "tags": [
+   "travel",
+   "money"
+  ],
+  "sections": [
+   {
+    "heading": "The honest budget",
+    "paragraphs": [
+     "I set a ceiling of 120 euros per day, including lodging, and finished at 348 for three days. A bed in a four-person hostel room in Alfama was 26 a night, which I paid happily because I was out until midnight anyway. The airport metro was 1.85 and took 25 minutes.",
+     "Food was the surprise. A prato do dia, the daily lunch special with soup, main, and coffee, ran 9 to 12 euros in neighborhoods where locals actually eat, like Campo de Ourique rather than the streets around Rossio. The coffee after the meal was an extra 1.20, and nobody blinked at an hour-long lunch, which I came to find quietly civilized."
+    ]
+   },
+   {
+    "heading": "Walking, trams, and one good decision",
+    "paragraphs": [
+     "Tram 28 is famous and mostly a crush of selfie sticks. I walked the same route uphill on a Tuesday morning and saw the same yellow cars rattle past, for free. My calves protested for two days afterward, so pack real shoes. The cobblestones are polished smooth and slippery after rain.",
+     "The one good decision was a 24-hour transit pass at 6.80 euros. It covered the funicular, two ferries, and the ride out to Belem, where the custard tarts are better at a bakery two blocks away from the famous one. Stand in the shorter line, order two, and eat them warm with cinnamon on the sidewalk while the river wind picks up."
+    ]
+   },
+   {
+    "heading": "Worth the splurge",
+    "paragraphs": [
+     "I spent 38 euros on a fado dinner in a tiny Mouraria room that seats thirty. The singer stopped the room mid-song because someone's phone rang, and then restarted the verse as if nothing happened. It was the best money of the trip, and I would happily trade two of the cheaper dinners for it again.",
+     "The other splurge was a 14 euro half-day trip to Sintra by train. Book the first morning departure and you beat the tour buses by about ninety minutes. Wear layers, because the hilltop palaces are cloudy and cold even in warm weeks."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "The Case Against Elaborate Note-Taking Systems",
+  "subtitle": "You do not need seven linked databases to remember a grocery list. A mildly grumpy argument for plain files.",
+  "summary": "An opinion piece arguing that most people lose more time tuning their note system than they gain from it, with a simpler alternative.",
+  "tags": [
+   "productivity",
+   "software"
+  ],
+  "sections": [
+   {
+    "heading": "The tidy graveyard",
+    "paragraphs": [
+     "I once spent a full weekend building a note setup with tags, templates, backlinks, and a daily review dashboard. By Wednesday I had written four notes. By the following month I had written none, because adding a note had become a small administrative task requiring me to choose a template.",
+     "Friends tell similar stories. A colleague has 1,800 notes and cannot find the Wi-Fi password for her own mother's house. The system is beautiful and useless, like a library with no door. I recognized myself in that description more than I like to admit, since I had built something very similar once."
+    ]
+   },
+   {
+    "heading": "What a note is actually for",
+    "paragraphs": [
+     "A note exists so that future you does not have to reconstruct something present you already figured out. That is all. Capture should take under ten seconds, and retrieval should work with a plain search box. Anything slower than that, and the habit quietly dies in the first fortnight.",
+     "Most of my useful notes are three lines long: a decision, the reason, and the date. Six months later, those are the lines I actually look up. Never the long thoughtful entries, never the fancy diagrams. Just the decision, the reason, and the day it happened."
+    ]
+   },
+   {
+    "heading": "What I use now",
+    "paragraphs": [
+     "One folder of plain text files, named by date, synced by whatever syncs my other files. Searching is done by a command line grep, but any editor search works. A single file called inbox.txt takes everything unsorted, from phone numbers to half-formed ideas.",
+     "Every Sunday I spend fifteen minutes moving anything valuable out of the inbox and deleting the rest. Total setup time was about two minutes. Total regret has been zero. My friend with the 1,800 notes has asked me to help her migrate, and I told her to start by deleting about 1,700."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Learning to Run at 41 Without Hating It",
+  "subtitle": "Walk-run intervals, one very slow month, and the day I finally passed the lamppost.",
+  "summary": "A first-time runner in middle age describes the walk-run interval plan that kept him going, from four breathless minutes to a steady twelve.",
+  "tags": [
+   "health",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "Why I started",
+    "paragraphs": [
+     "My doctor did not scold me. She just turned the screen so I could see my resting heart rate, which was 84, and said she would like to see it lower by spring. I bought shoes the same afternoon, mostly out of embarrassment, and then let them sit by the door for nine days.",
+     "The first run lasted four minutes before my lungs filed a formal complaint. I walked home and felt, honestly, a little ridiculous. But I had at least moved the shoes, and that felt like progress. I also told no one for the first month, because the pressure of an audience would have ended it."
+    ]
+   },
+   {
+    "heading": "The plan that worked",
+    "paragraphs": [
+     "I used intervals: run one minute, walk two minutes, repeat eight times, three days a week. After two weeks I changed it to run two, walk two. The rule was that I was never allowed to feel wrecked. If I could not speak a full sentence, I slowed down.",
+     "By week seven I could run twelve minutes without stopping. The turning point was not fitness; it was learning that my pace could be embarrassingly slow and still count. Nobody on that path was timing me, and the ducks certainly did not care."
+    ]
+   },
+   {
+    "heading": "The lamppost",
+    "paragraphs": [
+     "There is a lamppost 600 meters from my door that I had never reached without walking. In week nine, I ran past it, said nothing out loud, and then quietly grinned like a child for the next block. Small thresholds like that are what keep a beginner returning for another week, and then another.",
+     "My resting heart rate is 71 now. If you are starting, buy decent shoes, go slower than seems reasonable, and keep the first goal tiny enough that you cannot possibly fail it. It sounds almost too simple to work, yet it is the only plan I ever finished."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Why I Reread the Same Novel Every Winter",
+  "subtitle": "Some books are not for finding out what happens. They are for finding out what has happened to you.",
+  "summary": "A reflective essay about the ritual of rereading one favorite novel each December and what the changes between readings reveal.",
+  "tags": [
+   "books",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "The ritual",
+    "paragraphs": [
+     "Every December, when the light goes thin at four in the afternoon, I take down a battered paperback with a cracked spine and a coffee ring on page 112. I have read it eleven times since I was nineteen. I know the ending. That is partly the point.",
+     "People ask why not read something new. I do, constantly, the other eleven months. But this one book works like a measuring stick leaned against a doorframe, and I get to see how tall I have grown each year, with the pencil marks of earlier readings still faintly visible."
+    ]
+   },
+   {
+    "heading": "What changes",
+    "paragraphs": [
+     "At nineteen I loved the runaway sister. At thirty I was irritated by her. Now, at forty-four, I find the quiet aunt, who appears in eight pages total, the most devastating person in the book. The words did not move. I did.",
+     "I used to underline sentences that sounded beautiful. My recent margin notes are mostly question marks and the word yes. A friend calls this growing up. I call it getting tired of performing, and finally being willing to read for myself instead of for an imaginary audience of clever people."
+    ]
+   },
+   {
+    "heading": "A small suggestion",
+    "paragraphs": [
+     "Pick a book you loved at twenty and reread it this year. Keep the old pencil marks if you have them. You will meet a younger stranger in the margins, who was sure about everything and wrong about at least half of it. Be gentle with that person, because they were trying their best. If you cannot recall your old reading, the pencil marks do the remembering for you.",
+     "I find that tender rather than embarrassing. We are all being slowly edited by time, and a good book is a place to see the track changes, line by line, winter after winter, in our own handwriting. I will probably be reading it again next December, with a fresh pencil."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Choosing a Typeface for a Three-Person Nonprofit",
+  "subtitle": "No budget, no brand team, and a board that wanted something friendly yet serious. Here is what we picked and why.",
+  "summary": "A case study in choosing free fonts for a small food-bank nonprofit, with the volunteer vote and the reasoning behind each decision.",
+  "tags": [
+   "design",
+   "career"
+  ],
+  "sections": [
+   {
+    "heading": "The brief that was not a brief",
+    "paragraphs": [
+     "The director sent me one sentence: make us look trustworthy but not like a bank. The organization runs a food pantry out of a church basement, serves roughly 300 households a week, and had been printing flyers in whatever font Word chose that day, usually Comic Sans.",
+     "I did not have a budget for licensing, and the board would not have approved one anyway. That narrowed the field to open fonts, which in 2026 is hardly a limitation. Several are excellent, and a few are honestly better than the paid ones I used to recommend to clients."
+    ]
+   },
+   {
+    "heading": "Testing in the real world",
+    "paragraphs": [
+     "I printed five candidate headlines at actual flyer size and taped them to the pantry door. Volunteers voted with sticky dots. A geometric sans looked sleek on screen but made the number 1 and the letter l nearly identical, which is a real problem on a sign-up sheet with phone numbers.",
+     "A warm humanist serif won by a wide margin. Elderly clients said it was easier to read at arm's length, and the volunteers said it looked like a handwritten thank-you note, which was exactly the feeling the director had asked for in her one sentence."
+    ]
+   },
+   {
+    "heading": "The final system",
+    "paragraphs": [
+     "Headlines in the serif at bold weight, body text in a plain sans at 14 points minimum, and one accent color pulled from the church's stained glass window: a deep, slightly dusty teal. We used exactly two fonts and four sizes, and I wrote them on a card taped inside the supply cupboard.",
+     "Total cost was zero dollars. Donations on the next mailing rose 11 percent, which I will not claim was the font, but the director cheerfully did, and she now introduces me at board meetings as the typography guy, which I have decided to accept."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Index Funds for People Who Hate Finance",
+  "subtitle": "What they are, what they cost, and the three-sentence version for your cousin who keeps asking.",
+  "summary": "A jargon-free introduction to index funds that explains fees with real numbers and suggests one boring, automatic first step.",
+  "tags": [
+   "money",
+   "career"
+  ],
+  "sections": [
+   {
+    "heading": "What you are actually buying",
+    "paragraphs": [
+     "An index fund holds a slice of hundreds or thousands of companies in proportion to their size. You are not picking winners. You are buying the whole field and accepting the average, which, over decades, beats most professionals trying to beat the average. The evidence is dull and consistent, and that dullness is exactly why it is trustworthy.",
+     "That claim sounds smug, so here is the evidence in one number: in most 15-year studies, about 85 percent of actively managed large-company funds trailed their benchmark index after fees. Active managers are not fools; they simply face costs, taxes, and each other, and the average dollar cannot beat the average dollar."
+    ]
+   },
+   {
+    "heading": "Fees are the quiet villain",
+    "paragraphs": [
+     "Suppose you invest 10,000 dollars and earn 7 percent a year over 30 years. At a 0.05 percent fee you end with roughly 74,000. At a 1.0 percent fee you end with roughly 56,000. Same market, same discipline, and 18,000 dollars vanished into a percentage that looked tiny.",
+     "Look for the expense ratio on any fund page, usually listed right near the top. Under 0.20 percent is good. Under 0.10 is excellent. Above 0.75 deserves a real explanation, and I would want that explanation in writing, with evidence that the manager adds something I could not get for a tenth of the price."
+    ]
+   },
+   {
+    "heading": "A boring first step",
+    "paragraphs": [
+     "Open an account at any large, reputable broker. Choose one broad total-market fund. Set an automatic transfer of an amount you will not notice, even 50 dollars a month, on the day after payday, so it leaves before you have a chance to spend it.",
+     "Then do almost nothing. The hardest part of this strategy is not clicking, and I say that as someone who once checked my balance eleven times during a meeting. Delete the app from your home screen if that helps, and look once a quarter."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Sourdough Diaries, Week Six: The Loaf That Finally Rose",
+  "subtitle": "Five bricks, one dented Dutch oven, and a starter named Gerald that refused to behave.",
+  "summary": "A humorous but practical log of six weeks learning sourdough, including the hydration and timing changes that finally worked.",
+  "tags": [
+   "food",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "Bricks one through five",
+    "paragraphs": [
+     "Loaf one could have stopped a door. Loaf two had a crumb like wet cardboard. By loaf four my partner was gently asking whether we could buy bread at the shop and pretend it was mine. Gerald, my starter, bubbled cheerfully through all of it, which felt almost insulting.",
+     "I kept notes: flour brand, room temperature, rise time. The pattern was obvious in hindsight. My kitchen sat at 18 degrees Celsius, far colder than every recipe assumed, so my dough had been under-proofed each time. Once I saw the pattern in my notebook, the failures stopped feeling personal and started looking like a puzzle with an answer."
+    ]
+   },
+   {
+    "heading": "The changes that mattered",
+    "paragraphs": [
+     "First, I moved the dough into the oven with only the light switched on, which holds about 26 degrees. Bulk fermentation went from the recipe's four hours to roughly five and a half. I judged by the dough, not the clock: jiggly, domed, with bubbles near the edges.",
+     "Second, I dropped hydration from 78 percent to 72. A stickier dough looks professional in photos but punishes beginners, since it spreads sideways instead of rising. Wetter can come later, once your shaping is confident. I also started using a slightly higher proportion of whole wheat, about 15 percent, which gave the starter more food and the crumb more flavor."
+    ]
+   },
+   {
+    "heading": "Loaf six",
+    "paragraphs": [
+     "It rose. It actually rose, with an ear along the score and a crust that crackled while cooling on the rack. My partner stood in the kitchen doorway in silence, then asked for the heel with butter, and then, a few minutes later, for a second slice.",
+     "I am not claiming mastery. Loaf seven was flat again. But I now understand the dough as something alive that responds to its surroundings, and Gerald and I have made peace. He gets fed at eight every morning, and I stop apologizing to him."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Night Train from Krakow to Vienna",
+  "subtitle": "Eight hours, a six-berth couchette, and a stranger who shared her plum brandy somewhere past Ostrava.",
+  "summary": "Travel notes from an overnight couchette across Central Europe, with practical tips on booking, berths, and what to pack.",
+  "tags": [
+   "travel",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "Boarding at 9:40 p.m.",
+    "paragraphs": [
+     "The platform at Krakow Glowny smelled of diesel and warm pierogi from a kiosk. My couchette had six bunks, and by the time the train pulled out, four were taken: a Polish nurse heading to a conference, two Austrian students, and me, clutching a pillow I had brought from home.",
+     "The attendant checked tickets in three languages and handed each of us a small plastic bag containing a towel, a bottle of water, and a wrapped wafer. Somehow that wafer felt like a promise that someone had thought about us."
+    ]
+   },
+   {
+    "heading": "Somewhere past Ostrava",
+    "paragraphs": [
+     "I could not sleep. The nurse, whose name was Halina, pulled out a small bottle of homemade plum brandy, offered it around, and told us about her grandfather's orchard. The students passed round a bag of pretzel sticks. We spoke softly in a mix of English and gestures.",
+     "At 2 a.m. the train stopped for twenty minutes at a border town with no visible lights except one flickering sign. Nobody explained why. Nobody needed to; we were all just warm and slightly delirious, and the brandy had made everything seem fine."
+    ]
+   },
+   {
+    "heading": "Practical notes",
+    "paragraphs": [
+     "Book couchettes about six weeks ahead for the best fares; mine was 39 euros, versus 89 for a private sleeper. Bring earplugs, a scarf for cold air, and a small padlock for your bag, since the attendant locks the door but you will still sleep lighter than usual.",
+     "We arrived at Vienna Hauptbahnhof at 6:12 a.m., rumpled and happy, and Halina insisted on writing her address on my arm so I would send a postcard. I would trade a short budget flight for that train every single time, and gladly pay the extra hours."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "What a Good Code Review Comment Looks Like",
+  "subtitle": "After reading about 3,000 review threads, I noticed the best ones all share four small habits.",
+  "summary": "Practical guidance on writing code review comments that are clear, kind, and actionable, based on patterns from a real engineering team.",
+  "tags": [
+   "software",
+   "career"
+  ],
+  "sections": [
+   {
+    "heading": "Say what you saw, not what they did",
+    "paragraphs": [
+     "Compare two comments. One says, you forgot to handle null here. The other says, if user is null on line 48, this throws before the log call. The second one describes the code instead of the person, and it gives the author something to verify rather than something to defend against. A few days later the author thanked me for the line numbers, which cost me nothing to include.",
+     "I started rewriting my own comments this way last year. Replies got shorter and conversations ended quicker, with fewer cases of someone quietly resolving the thread while still annoyed. Nobody has to perform being unbothered anymore. It is a small change in wording with a large change in tone."
+    ]
+   },
+   {
+    "heading": "Label the weight",
+    "paragraphs": [
+     "Prefix every comment with how much it matters. We use three tags: blocker, suggestion, and nit. A blocker means the merge should not happen until it is addressed. A nit means the author can ignore it with no explanation. The labels cost one word and save an astonishing amount of anxiety.",
+     "In our team's data, PRs with labeled comments merged about a day faster on average, because authors stopped guessing which of the fourteen remarks were negotiable. They simply did the blockers first and chose about the rest, and nobody felt scolded."
+    ]
+   },
+   {
+    "heading": "Offer a way out",
+    "paragraphs": [
+     "Do not only point at a problem. If you suggest a refactor, sketch it in a few lines or link an example in the repo. If you cannot think of a fix, say so honestly: I am not sure how to solve this, but the retry loop worries me.",
+     "Finally, leave at least one genuine positive remark per review, such as a clean test name or a thoughtful edge case. It is not flattery. It tells the author what to keep doing, and it reminds both of you that the review is a collaboration rather than an inspection. Reviewers who only ever find faults end up reviewed less eagerly."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "The Physics of a Better Pour-Over",
+  "subtitle": "Water temperature, grind size, and the surprisingly dull truth about why your coffee tastes bitter.",
+  "summary": "A science-leaning explainer on extraction, using concrete numbers and simple adjustments to improve a home pour-over cup.",
+  "tags": [
+   "science",
+   "food"
+  ],
+  "sections": [
+   {
+    "heading": "Extraction in one paragraph",
+    "paragraphs": [
+     "Coffee flavor comes from dissolving compounds out of ground beans. Acids dissolve first, sugars next, and bitter compounds last. A good cup stops somewhere in the middle. Roughly 18 to 22 percent of the bean's mass ends up in the water; below that tastes sour and thin, above it tastes harsh and dry.",
+     "So a bitter cup is usually over-extracted, and a sour one is under-extracted. Neither is a flaw in the beans, just in the control. That was a relief to me, because I had spent two years blaming expensive coffee for what was actually a grind setting."
+    ]
+   },
+   {
+    "heading": "Three dials",
+    "paragraphs": [
+     "Temperature: water near 96 degrees Celsius extracts faster than water at 90. If your coffee is bitter, drop the kettle five degrees by letting it sit about 40 seconds off the boil. Grind: finer grounds expose more surface area, so a pour-over that drains in four minutes should probably be coarsened until it takes about three.",
+     "Time and agitation: pouring in a vigorous spiral stirs the bed and speeds extraction. Pouring gently at the center slows it. Change one dial per brew, otherwise you cannot tell what helped. I keep a small card beside the kettle with the date, the grind setting, and one word describing the taste, and the pattern appears within a fortnight."
+    ]
+   },
+   {
+    "heading": "My Tuesday-morning recipe",
+    "paragraphs": [
+     "I use 20 grams of coffee and 320 grams of water, ratio 1 to 16. A 40 gram bloom for 35 seconds, then three pours to 320 total, finished by 2:45. The kettle goes off the boil for a count of thirty. It is not magic, but it is repeatable.",
+     "A cheap kitchen scale matters more than an expensive grinder. Measuring turned my cup from random to reliable within a week, and my guests now ask what beans I use, when really it is just grams, seconds, and a bit of patience on a Tuesday."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Practicing Scales as a Form of Meditation",
+  "subtitle": "Ten minutes of C major slowed my racing thoughts better than any app I tried.",
+  "summary": "A musician describes how deliberately slow scale practice became a daily focus ritual, with simple steps anyone with an instrument can follow.",
+  "tags": [
+   "music",
+   "health"
+  ],
+  "sections": [
+   {
+    "heading": "The boring part nobody wants",
+    "paragraphs": [
+     "Every piano teacher I had assigned scales, and every time I treated them as homework to endure. Then, during a stressful winter, I sat down to warm up and found my mind stilling in a way I had not felt in months. Same fingers, same eight notes, but this time I listened.",
+     "The trick was slowness. At 50 beats per minute, each note has room to ring and decay. You hear the tiny differences in your own touch, like seeing your handwriting for the first time, and it is humbling to realize how uneven it has always been."
+    ]
+   },
+   {
+    "heading": "How I do it",
+    "paragraphs": [
+     "Set a metronome to 50. Play one octave up and down with the right hand, one note per click, aiming for perfectly even volume. When your attention drifts to your to-do list, note it kindly and return to the sound. That return is the exercise, the same as in any breath-focused meditation.",
+     "After four minutes, switch hands. After eight, play both together. Ten minutes total, once a day, before checking my phone. If the slow tempo feels excruciating at first, that is the point, and it eases within a week as your attention settles."
+    ]
+   },
+   {
+    "heading": "What I noticed",
+    "paragraphs": [
+     "After three weeks my playing improved in obvious ways: evenness, relaxed wrists, steadier rhythm. But the less obvious change was calmer mornings. My partner remarked that I stopped sighing at my laptop. I did not set out to change that, and I only noticed because she said it, which seems about right for most useful habits.",
+     "You do not need a piano. A guitar, a flute, or even a hummed scale can do the job. What matters is slow, deliberate attention to a simple pattern that you cannot rush. The pattern can be a scale, a bowed open string, or a single hummed phrase; the instrument is a handle for your attention, not the goal."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "How I Negotiated a 14 Percent Raise Without Being Pushy",
+  "subtitle": "Three weeks of preparation, a single twenty-minute conversation, and one sentence I rehearsed in the shower.",
+  "summary": "A step-by-step account of preparing for and conducting a salary negotiation, with real phrasing and the numbers behind the ask.",
+  "tags": [
+   "career",
+   "money"
+  ],
+  "sections": [
+   {
+    "heading": "Preparing the case",
+    "paragraphs": [
+     "I began by writing a list of what I had delivered in the past year, with numbers: a migration that cut support tickets by 31 percent, two junior hires I mentored, and a vendor contract I renegotiated for a saving of 18,000 dollars. A page of facts is more persuasive than a speech about how hard I work.",
+     "Then I researched pay. Three public salary surveys and two honest conversations with peers put the market range for my role between 96 and 118 thousand. I was earning 92. I wrote both numbers at the top of my page so that I could not forget, in the heat of the moment, how reasonable the request was."
+    ]
+   },
+   {
+    "heading": "The conversation",
+    "paragraphs": [
+     "I asked my manager for twenty minutes and said the topic in advance: compensation review. No ambush. In the meeting I stated my ask first, 105 thousand, then gave the evidence. My rehearsed sentence was: based on the work and the market, I would like us to agree on this number.",
+     "She paused, asked a couple of questions about scope, and said she would take it to her director. I resisted the urge to fill the silence with apologies, which was surprisingly hard, and I counted my breaths until she spoke."
+    ]
+   },
+   {
+    "heading": "The outcome",
+    "paragraphs": [
+     "Five days later she offered 105 thousand, effective the next month, which is roughly a 14 percent increase. I said thank you, asked for it in writing, and went for a very long walk around the block, grinning at strangers like a fool.",
+     "The lesson I took was not about confidence. It was about preparation turning a nervous request into a business conversation. Even if the answer had been no, I would have left with a clear path for what to do before the next review, and a manager who understood exactly what I wanted from the role."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Writing the First Terrible Draft",
+  "subtitle": "Perfectionism is just procrastination wearing a nicer jacket. A few tactics for getting ugly words on the page.",
+  "summary": "Practical writing advice on getting through a rough first draft, including timers, placeholders, and a lowered bar.",
+  "tags": [
+   "writing",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "Give yourself permission",
+    "paragraphs": [
+     "The most useful sentence I ever heard from an editor was this: nobody will ever see your first draft unless you show them. She meant it as comfort, but I took it as a license. The first draft is a private mess, a pile of clay, and it is supposed to be bad.",
+     "I write the opening line as: this essay is about something, and I am not sure what yet. It is awful. It also gets me moving, which any good sentence eventually requires, and by the third paragraph the real subject has usually wandered in."
+    ]
+   },
+   {
+    "heading": "Tricks that work for me",
+    "paragraphs": [
+     "Set a timer for twenty-five minutes and do not stop to edit. When you cannot think of a word, type XXX and keep going. When a fact is missing, type CHECK and keep going. Fixing happens later, in a different mood, with a different part of the brain.",
+     "I also write in a deliberately ugly font, small and gray on a white page. It sounds silly, but it stops me from admiring paragraphs I should be ignoring, and it keeps the whole thing feeling like scratch paper, which is exactly what it is."
+    ]
+   },
+   {
+    "heading": "The second pass",
+    "paragraphs": [
+     "After the draft is done, sleep on it. The next morning, read it printed on paper with a pen in hand. Cut the first paragraph, which is almost always throat-clearing, and see if the second paragraph already starts the essay.",
+     "My first drafts typically run 30 percent too long, and the final essay lives in what survives. Writing is mostly deleting, and you cannot delete what you never wrote, so write too much on purpose and trim without mercy afterward."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Dark Mode Is Not Just Inverted Colors",
+  "subtitle": "Why flipping black and white produces a harsh, tiring interface, and what to do instead.",
+  "summary": "A design explainer on building comfortable dark themes, covering contrast, elevation, and saturation with specific values.",
+  "tags": [
+   "design",
+   "software"
+  ],
+  "sections": [
+   {
+    "heading": "Pure black is a trap",
+    "paragraphs": [
+     "Many first attempts at dark mode use a pure black background with pure white text. On an OLED screen this looks dramatic, but the contrast ratio of 21 to 1 causes a halation effect, where white letters seem to glow and smear, especially for people with astigmatism.",
+     "A better starting point is a very dark gray such as 12 percent lightness, with off-white text at about 87 percent opacity. Material Design popularized this, and it holds up. Your eyes will thank you around the third hour of reading."
+    ]
+   },
+   {
+    "heading": "Elevation lightens instead of darkens",
+    "paragraphs": [
+     "In light themes, we show raised surfaces with shadows. Shadows barely register against a dark background, so dark themes should signal elevation by making surfaces slightly lighter. A card might sit at 16 percent lightness, a menu at 20, a dialog at 24. Each step is only a few points, which is plenty, since our eyes are astonishingly good at comparing neighboring grays.",
+     "The effect is subtle, but users read it instantly. It also removes the need for heavy borders, which can look noisy in dark layouts, and it makes the stacking order of overlapping windows obvious without a single drop shadow in sight."
+    ]
+   },
+   {
+    "heading": "Desaturate your accents",
+    "paragraphs": [
+     "A vivid blue that looks crisp on white often vibrates on dark gray. Lower the saturation and raise the lightness by about 10 to 20 points, then check contrast again. Aim for at least 4.5 to 1 for body text, and 3 to 1 for large headings and icons that carry meaning.",
+     "Test on a real device in a dim room, not just on your bright monitor. If your eyes feel tired after ten minutes, your users will feel it after five, and they will not file a bug about it, they will simply leave."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "A Short History of the Paperback",
+  "subtitle": "How a 1935 experiment in cheap books, sold in a train station, quietly changed what readers expected.",
+  "summary": "A brief history of mass-market paperbacks, from Penguin's first sixpenny titles to wartime soldiers' editions and the airport bestseller.",
+  "tags": [
+   "books",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "Sixpence and a train station",
+    "paragraphs": [
+     "In 1935, publisher Allen Lane stood on a railway platform in Exeter after a weekend with Agatha Christie and found nothing decent to read except magazines. He decided that good books should cost no more than a packet of cigarettes. The result was Penguin Books, with ten titles priced at sixpence each.",
+     "Booksellers laughed at the idea, since a hardcover cost seven shillings and sixpence and nobody thought a flimsy book could sell. Then Woolworths ordered 63,000 copies, and the laughing stopped. Within a year, Penguin had sold three million books, and rivals scrambled to copy the format with their own colorful covers."
+    ]
+   },
+   {
+    "heading": "America joins in",
+    "paragraphs": [
+     "Pocket Books launched in New York in 1939, selling at 25 cents. They were placed in drugstores, bus stations, and newsstands, which had never carried books before. Cheap production meant pulp paper and glued spines, and nobody expected them to last. That was partly the appeal, since a book you did not need to protect was a book you could read in the bath. Pocket Books even sold some titles through vending machines, which sounds absurd until you picture a crowded station.",
+     "During the war, the Armed Services Editions shipped over 120 million paperbacks to soldiers overseas. A generation of men who had never read novels came home with a habit, and they wanted to buy more. Publishers quickly noticed the new audience."
+    ]
+   },
+   {
+    "heading": "What it changed",
+    "paragraphs": [
+     "The paperback made reading casual. You could bend it, stuff it in a coat, and lend it without worry. Literature got less precious, and arguably more alive, because a book that can be shared and ruined will be read by far more people.",
+     "Today the airport paperback is a punchline, but it descends from the same idea as Lane's: books belong wherever people are waiting. I keep one in my coat pocket on purpose, and it has rescued me from many cancelled trains."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Sleep Debt Is Real, and Here Are the Numbers",
+  "subtitle": "What researchers found when they restricted volunteers to six hours a night for two weeks.",
+  "summary": "A science-based look at chronic sleep restriction, summarizing a well-known study and offering realistic ways to recover lost rest.",
+  "tags": [
+   "health",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "The two-week experiment",
+    "paragraphs": [
+     "In a famous 2003 study, researchers split healthy adults into groups sleeping four, six, or eight hours nightly for 14 days. The eight-hour group stayed sharp. The six-hour group slowly declined, and by day 10 their reaction time was as poor as people who had stayed awake for a full 24 hours.",
+     "The unsettling part: when asked, the six-hour group said they felt only slightly tired. Their self-assessment barely changed, even as performance fell off a cliff. Subjective feeling flattened out after about the sixth day, while the lapses in attention kept climbing, night after night."
+    ]
+   },
+   {
+    "heading": "Why you do not feel it",
+    "paragraphs": [
+     "Chronic sleep loss seems to recalibrate your sense of normal. You adapt to feeling foggy, and the fog becomes the baseline. That is why people proudly claim they function on five hours while making small errors they never notice. The cost is real, but it is spread out across a hundred tiny slips instead of one dramatic failure.",
+     "Common signs include relying on caffeine before ten in the morning, falling asleep within five minutes of lying down, and sleeping two hours longer on weekends. If three of those sound familiar, you are probably carrying a debt, and it deserves a plan."
+    ]
+   },
+   {
+    "heading": "Paying it back",
+    "paragraphs": [
+     "Recovery is not instantaneous. Sleeping in for two days helps, but studies suggest a week of extended sleep is needed to return most measures to baseline. Aim for an extra 30 to 60 minutes nightly instead of one heroic lie-in. Small, repeated extensions are easier to maintain, and they tend to compound into steadier energy over a couple of weeks.",
+     "Practical steps: fix your wake time within an hour every day, dim the lights 90 minutes before bed, and keep the bedroom cool, near 18 degrees. None of it is glamorous, but it works better than any supplement. If your sleep problems persist after a month of regular habits, talk to a doctor, since conditions like apnea are common and very treatable."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Small Kitchen, Big Pot: A Chili Story",
+  "subtitle": "Three roommates, one two-burner stove, and a recipe that fed twelve people on a budget of thirty dollars.",
+  "summary": "A story-driven chili recipe from a cramped apartment kitchen, with quantities for a large crowd and tips for cooking big in small spaces.",
+  "tags": [
+   "food",
+   "money"
+  ],
+  "sections": [
+   {
+    "heading": "The party that grew",
+    "paragraphs": [
+     "We had invited six friends for a Saturday dinner. By Friday it was twelve, because one friend asked if she could bring her sister, and the sister mentioned the downstairs neighbors. Our kitchen had a counter the size of a cutting board and exactly one pot big enough, an old stockpot with a dented lid.",
+     "I had thirty dollars and a rule that nobody would leave hungry. Chili seemed like the only honest answer: it scales without complaint, improves with waiting, and can be eaten from a mug if bowls run out. Which, as it turned out, they did, by about the ninth guest."
+    ]
+   },
+   {
+    "heading": "The recipe, roughly",
+    "paragraphs": [
+     "Brown a kilo of ground beef or a double batch of lentils in the bottom of the pot, then add four diced onions, six garlic cloves, three tablespoons of chili powder, two of cumin, and a tablespoon of smoked paprika. Pour in two large cans of crushed tomatoes and three cans of drained beans.",
+     "Simmer for ninety minutes with the lid cracked. Add a square of dark chocolate at the end. I know that sounds odd, but it rounds the bitterness without adding sweetness. A splash of vinegar at the very end brightens everything again. Taste at the end, adjust the salt, and let the pot rest off the heat for twenty minutes before serving."
+    ]
+   },
+   {
+    "heading": "Cooking big in a tiny space",
+    "paragraphs": [
+     "Prep in stages. Chop onions the night before and store them in a bowl in the fridge. Use the oven shelf as extra counter, and keep a baking tray handy for resting hot lids. Toppings in muffin tins keep the table organized: cheese, sour cream, pickled jalapenos, chopped cilantro.",
+     "The final cost was 28 dollars and 40 cents. Everyone stayed until midnight, sitting on the floor with mugs of chili, and somebody washed all the dishes without being asked. We have since made it a yearly tradition, and the guest list keeps growing."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Hiking the Cinque Terre in November",
+  "subtitle": "Closed trails, empty villages, and the best focaccia of my life, eaten on a wet bench in Vernazza.",
+  "summary": "Off-season travel notes from the Italian Riviera, covering trail conditions, train tips, and why late autumn is worth the rain.",
+  "tags": [
+   "travel",
+   "food"
+  ],
+  "sections": [
+   {
+    "heading": "Why November",
+    "paragraphs": [
+     "Everyone warns you about crowds in summer, when the narrow paths between villages shuffle along like a queue at an airport. In November, I walked the coastal trail from Monterosso to Vernazza and met exactly four other hikers, two of whom were carrying umbrellas that looked far too optimistic.",
+     "The tradeoff is weather. It rained on three of my five days, the stone steps turned slick, and a landslide had closed the stretch between Corniglia and Manarola. Check trail status at the park office before setting out, and keep a flexible plan."
+    ]
+   },
+   {
+    "heading": "What it is like on the path",
+    "paragraphs": [
+     "The sea was a deep slate color, and waves broke white against the rocks far below. Terraced vineyards clung to the hills, some tended by elderly men who nodded without stopping their work. The Monterosso to Vernazza section took me about two hours and gained roughly 400 meters in total.",
+     "Bring real boots, not trainers. I watched a young couple slide down a wet staircase in canvas shoes and decide, with visible dignity, to take the train instead. The local trains run every 20 minutes or so, and that backup plan is half the charm."
+    ]
+   },
+   {
+    "heading": "Eating and sleeping",
+    "paragraphs": [
+     "Many restaurants close from November to March, but those that stay open are full of locals and cheap by comparison. A slab of focaccia with olive oil cost 2 euros. A bowl of mussels in a tiny place in Riomaggiore cost 11.",
+     "Rooms were 55 euros a night, half of summer prices, and my host lit a stove in the kitchen each evening. I left smelling of wood smoke and sea salt, which is the best souvenir, and I did not wash that jacket for a week."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Git Rebase Without Fear",
+  "subtitle": "What rebase actually does, when to use it, and the one command that gets you out of nearly every mess.",
+  "summary": "A technical explainer for developers who avoid rebase, covering how it works, safe workflows, and recovery through the reflog.",
+  "tags": [
+   "software",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "What rebase really does",
+    "paragraphs": [
+     "Rebase takes the commits on your branch, sets them aside, moves your branch pointer to a new base, and replays each commit on top. The replayed commits are new objects with new hashes, even though the changes look identical. That is why rebasing shared history is dangerous: others still hold the old hashes.",
+     "Think of it as rewriting your own draft, not someone else's published book. On your private feature branch, rewrite freely, and treat main as sacred. Before any rebase, I create a backup branch with one command, which costs nothing and has saved me twice."
+    ]
+   },
+   {
+    "heading": "A safe daily workflow",
+    "paragraphs": [
+     "Before opening a pull request, run git fetch, then git rebase origin/main. If conflicts appear, resolve them one commit at a time, stage the fixes, and continue the rebase. For tidying messy history, git rebase -i HEAD~5 lets you squash five noisy commits into two clean ones.",
+     "Never rebase a branch someone else has pulled. If you must force-push, use the safer flag force-with-lease, which refuses to overwrite work you have not seen. It takes the same effort to type and prevents most of the horror stories colleagues tell."
+    ]
+   },
+   {
+    "heading": "The escape hatch",
+    "paragraphs": [
+     "Panic is optional because git remembers. Run git reflog and you will see every position your branch has been in during the last 90 days. Find the entry from before the rebase, then run git reset hard to that hash.",
+     "I have used this exactly nine times in five years, always with a sinking feeling that turned into relief within thirty seconds. Knowing the escape hatch exists is what removes the fear, and the fear is the only real obstacle."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "The Library Card I Never Returned",
+  "subtitle": "A small essay about a small piece of laminated plastic and the whole childhood it opened.",
+  "summary": "A personal essay about a childhood library card, the librarian who bent the rules, and what public libraries give a kid who has little.",
+  "tags": [
+   "books",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "Card number 40719",
+    "paragraphs": [
+     "I still have it, softened at the corners, with my name in a child's careful capitals. The library was a single-story brick building on Maple Street, three blocks from my grandmother's apartment. It had orange carpet, a smell of floor wax, and a rule that you could borrow only five books at a time.",
+     "I was eight and that rule felt like an injustice. By ten I had learned to read five books in a week, and I thought that was a victory over the system. It was more likely the system working exactly as designed, quietly growing a reader."
+    ]
+   },
+   {
+    "heading": "Mrs. Okafor bends the rules",
+    "paragraphs": [
+     "The librarian, Mrs. Okafor, noticed that I came in every Thursday and left with exactly five books. One afternoon she quietly slid a sixth across the desk and said it was for emergencies. It was a worn copy of a mystery novel with someone else's bus ticket for a bookmark.",
+     "She never mentioned it again. But I checked out six, then seven, then eight, and never once did she look at the ceiling or sigh. She simply stamped each date with a little nod, as though we shared a small, harmless conspiracy."
+    ]
+   },
+   {
+    "heading": "What a card means",
+    "paragraphs": [
+     "We did not have many books at home. The library was where I learned that I could ask a question and then find an entire shelf that cared about the answer. Nothing was asked of me except to bring things back, on time, mostly.",
+     "I live in a different city now, with a different card. But last month I donated to that Maple Street branch, and I kept the old card in my wallet. Some borrowings are never really returned, and I hope this is one of them."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Why the Moon Always Shows Us the Same Face",
+  "subtitle": "It is not a coincidence, and it is not that the Moon does not rotate. The real answer involves tides and patience.",
+  "summary": "An explainer on tidal locking that corrects the belief that the Moon does not spin and shows the physics behind the single face we see.",
+  "tags": [
+   "science",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "A common misconception",
+    "paragraphs": [
+     "Many people say the Moon does not rotate. This is wrong. The Moon rotates exactly once for every orbit around Earth, about 27.3 days, and that is precisely why we only see one side. If it did not rotate at all, we would see every part of its surface over the course of a month.",
+     "You can test it with a coffee mug. Walk around a table keeping the handle always facing the center. Your mug has turned a full circle by the time you finish, even though it never seemed to spin. The Moon is doing just that, only slower."
+    ]
+   },
+   {
+    "heading": "How tides did it",
+    "paragraphs": [
+     "Early on, the Moon was much closer and spun faster. Earth's gravity raised a bulge in the Moon's rocky surface, a tidal bulge, and as the Moon rotated, friction dragged that bulge slightly out of line. Earth's pull on the misaligned bulge acted like a brake on the spin.",
+     "The process took perhaps a few tens of millions of years, and it stopped when the bulge pointed permanently toward Earth. The Moon was locked, with one hemisphere always watching us, and the far side hidden until the first spacecraft swung around it in 1959. Scientists call this tidal locking, and we see it across the solar system."
+    ]
+   },
+   {
+    "heading": "It is happening to us too",
+    "paragraphs": [
+     "The same effect works in reverse. The Moon raises tides on Earth, and the friction of oceans against shorelines is slowing our rotation by about 2.3 milliseconds per century. Fossil coral growth rings suggest that 400 million years ago a year had about 400 days.",
+     "In perhaps 50 billion years, Earth might lock to the Moon too, though the Sun will have ended things long before that. Still, it is a lovely thought: everything quietly slowing down together, one tide at a time. The effect is tiny each year, but over geological time it adds up to something astonishing and quite beautiful."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Building a Six-Month Emergency Fund in Nine Months",
+  "subtitle": "A messy, slightly stubborn account of saving 14,400 dollars on a modest salary, with the specific tricks that helped.",
+  "summary": "A practical story of building an emergency fund through automation, small cuts, and one-off windfalls, saving 14,400 dollars over nine months.",
+  "tags": [
+   "money",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "Starting with a number",
+    "paragraphs": [
+     "My monthly essentials, rent, food, insurance, minimum payments, came to 2,400 dollars. Six months of that was 14,400. Writing the figure on an index card and sticking it on the fridge was oddly powerful. A vague goal like save more tends to dissolve, but a specific number just sits there looking at you.",
+     "I opened a separate high-yield savings account at a different bank from my checking, so that moving money back out required a day or two of waiting. That friction saved me from myself at least twice, and it paid about 4 percent interest besides."
+    ]
+   },
+   {
+    "heading": "Automation and small cuts",
+    "paragraphs": [
+     "On payday, 600 dollars moved automatically into savings before I could see it. I trimmed three subscriptions that I barely used, saving 41 dollars a month, and switched my phone plan, saving another 25. These were not dramatic sacrifices, just removal of things I had stopped noticing.",
+     "The bigger gains came from windfalls: a tax refund of 1,100 dollars, a work bonus of 800, and the sale of a bicycle I never rode, 350 dollars. All of it went straight into the fund, before it had a chance to become new shoes."
+    ]
+   },
+   {
+    "heading": "What it felt like",
+    "paragraphs": [
+     "I reached the goal in nine months. When my car needed a 1,900 dollar repair in month eleven, I paid it with a calm shrug and no credit card. I cannot overstate how different that felt from the last time, when a similar bill kept me awake for a week.",
+     "If you are starting, aim for one month of expenses first, about 2,400 dollars in my case. Small wins build habit, and habit is the real asset. Celebrate each milestone with something free, like a walk, and keep going. A single index card on the fridge did more for me than any spreadsheet."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Learning Guitar at 50: Month Four",
+  "subtitle": "Sore fingertips, a borrowed acoustic, and the moment a G chord finally stopped buzzing.",
+  "summary": "A reflective, lightly humorous log of starting guitar later in life, covering practice routines, small victories, and realistic expectations.",
+  "tags": [
+   "music",
+   "health"
+  ],
+  "sections": [
+   {
+    "heading": "The decision",
+    "paragraphs": [
+     "For thirty years I told people I would learn guitar someday. Then my brother lent me his old acoustic, a battered thing with a sticker of a faded band on the back, and said he was tired of hearing me say someday. The next morning, I booked a lesson for Thursday evening.",
+     "My teacher is twenty-six, kind, and refuses to let me skip fundamentals. She started me on three chords, a metronome, and a firm instruction to practice fifteen minutes daily rather than two hours on Sunday. I thought that sounded too little. It turns out short and daily is how fingers learn, and my progress proved her right."
+    ]
+   },
+   {
+    "heading": "The pain and the plateau",
+    "paragraphs": [
+     "The first two weeks, my fingertips hurt as if I had been grabbing hot pans. By week five, calluses formed. By week eight, I hit a plateau where nothing seemed to improve, and I considered quitting during a rainy Tuesday when my chord changes sounded like a drawer being dragged.",
+     "My teacher called it normal. She explained that muscle memory forms in the quiet days between lessons, and the plateau usually breaks suddenly. She was right, annoyingly. One Thursday my fingers simply knew where to go, and the chord change was clean."
+    ]
+   },
+   {
+    "heading": "A small victory",
+    "paragraphs": [
+     "Last week I played the first verse of a simple folk song, all the way through, without stopping. My dog, who usually leaves the room, stayed. I choose to interpret this as approval, rather than as lack of better options on a rainy evening.",
+     "I will never be a great guitarist. That is fine. At fifty, I am learning something purely for the pleasure of learning it, and there is a freedom in that which my career never gave me. I recommend it to everyone."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Why Your Resume Should Fit on One Page",
+  "subtitle": "Recruiters spend about seven seconds on a first scan. Here is how to make those seconds count.",
+  "summary": "Career advice on trimming a resume to a single page, with concrete editing rules and layout tips borrowed from design practice.",
+  "tags": [
+   "career",
+   "design"
+  ],
+  "sections": [
+   {
+    "heading": "The seven-second scan",
+    "paragraphs": [
+     "Eye-tracking studies suggest recruiters look at a resume for roughly seven seconds on the first pass. They scan name, current title, previous employers, dates, and education, almost in that order. Anything beyond that gets read only if the first pass was promising. The first pass, in other words, decides almost everything else about the process.",
+     "This means a second page is mostly decoration. The strongest content must live in the top third of page one, where eyes land first. If your best achievement is hidden in paragraph four of page two, it might as well be in another country."
+    ]
+   },
+   {
+    "heading": "Editing rules",
+    "paragraphs": [
+     "Cut anything older than fifteen years unless it is spectacular. Limit each role to three or four bullets, and start each with a verb and end with a measurable result: reduced onboarding time from 14 days to 6, for example. Delete the objective statement and any line that says team player.",
+     "Aim for one skills block, no ratings bars, no pie charts of proficiency. Nobody believes that you are 80 percent fluent in Python, and the numbers invite doubt where a short list of specific projects would invite curiosity and questions."
+    ]
+   },
+   {
+    "heading": "Layout matters",
+    "paragraphs": [
+     "Use one typeface, two weights, and margins of at least 1.5 centimeters. Keep line length under about 90 characters so lines are easy to scan. Put dates right-aligned so the eye can run down a clean column. Use bold only for job titles and employer names, and keep everything else in regular weight, so the structure shows at a glance without any decorative lines or boxes.",
+     "Export as PDF, name the file with your own name, and open it on your phone before sending. If it looks cramped there, it looks cramped to the person reading it between meetings, and they may simply move on to the next candidate."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Notes on Being a Reluctant Gardener",
+  "subtitle": "Eleven dead tomato plants, one stubborn rosemary bush, and what a small balcony taught me about paying attention.",
+  "summary": "A gentle personal essay about learning to garden on a balcony, with observations about soil, patience, and failure.",
+  "tags": [
+   "writing",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "The tomato massacre",
+    "paragraphs": [
+     "My first summer, I bought eleven tomato seedlings from a hardware store because they were two dollars each and I was feeling hopeful. I put them in thin plastic pots on a west-facing balcony, watered them when I remembered, and watched them collapse one by one. By August, I had zero tomatoes and a great deal of shame.",
+     "A neighbor, a retired botanist named Mr. Alvarez, leaned over the railing and asked me gently how deep the pots were. They were eight centimeters. Tomatoes want at least thirty. He did not laugh, which I appreciated, and he promised to lend me tools."
+    ]
+   },
+   {
+    "heading": "Soil is a living thing",
+    "paragraphs": [
+     "He taught me that soil is not dirt; it is a community of bacteria, fungi, and tiny insects that feed roots. Bagged potting mix, he said, is a starting point but needs compost to be properly alive. He gave me a coffee can of his own worm castings, dark and crumbly, with a smell like rain.",
+     "I learned to check moisture with a finger two knuckles deep, rather than by the look of the surface. That single habit saved more plants than any gadget, and it taught me to touch things before I judge them, which seems useful in other parts of life too."
+    ]
+   },
+   {
+    "heading": "What survived",
+    "paragraphs": [
+     "The rosemary lived. It had apparently decided that neglect was a fine philosophy. Next spring I tried again with three tomato plants in large pots, and I got nineteen small, uneven, extraordinarily sweet fruits, which I counted twice. I counted them twice.",
+     "I do not call myself a gardener yet. But I now look at the balcony every morning with a coffee, noticing which leaves lean toward the light, and that attention is its own reward, no matter what the harvest looks like. Mr. Alvarez, for the record, still claims credit for every single tomato."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Whitespace Is a Feature, Not a Waste",
+  "subtitle": "Clients keep asking me to fill the empty parts of the page. Here is why I politely refuse.",
+  "summary": "A design opinion piece defending generous whitespace, with examples of how spacing improves comprehension and perceived quality.",
+  "tags": [
+   "design",
+   "software"
+  ],
+  "sections": [
+   {
+    "heading": "The request I hear weekly",
+    "paragraphs": [
+     "There is a blank area on the page, and a client wants to know what we plan to put in it. A newsletter signup, maybe, or a badge, or one more testimonial. I understand the instinct; paying for space and leaving it empty feels like wasting money, like owning a house with a room nobody uses. It took me a long time to explain that without sounding defensive.",
+     "But whitespace is not empty. It is the part of the design that tells the eye where to rest, what belongs together, and what matters most. Remove it and every element shouts at once, and the reader hears nothing at all."
+    ]
+   },
+   {
+    "heading": "What research shows",
+    "paragraphs": [
+     "A study from the early 2000s found that increasing margins and paragraph spacing improved reading comprehension by around 20 percent. Another found that adding space around a call-to-action increased clicks, because the button was no longer fighting for attention against surrounding noise. Another study found that adding space around a call-to-action increased clicks, because the button was no longer fighting for attention against surrounding noise. The extra room made the choice obvious, so people made it.",
+     "Luxury brands understand this intuitively. Look at any high-end watch advertisement: a single object, vast empty space, and a quiet sense of confidence. Crowded pages suggest discount sales, while generous margins suggest the product needs no convincing at all. The lesson is simple and a little humbling."
+    ]
+   },
+   {
+    "heading": "A practical way to defend it",
+    "paragraphs": [
+     "When a client pushes back, I mock up two versions side by side: one crowded, one spacious. I ask which feels more trustworthy. Nine times out of ten, they pick the spacious one before they can explain why, and the conversation is over.",
+     "As a rule of thumb, try doubling the spacing you think is enough. If the layout looks too airy, pull back a little. But most designs I see are the opposite problem: starved of room to breathe. A designer's most underrated tool is the courage to leave something alone, and a margin that looks wasteful on paper looks calm in the hand."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Mornings at a Tokyo Convenience Store",
+  "subtitle": "Why a 7 a.m. egg sandwich in Shinjuku taught me more about hospitality than any five-star hotel.",
+  "summary": "A short travel and food essay about Japanese convenience stores, with observations on quality, courtesy, and small daily rituals.",
+  "tags": [
+   "food",
+   "travel"
+  ],
+  "sections": [
+   {
+    "heading": "The sandwich",
+    "paragraphs": [
+     "On my first morning in Tokyo, jet-lagged and wide awake at 5:30, I wandered into a convenience store near my hotel. The egg sandwich in the refrigerated case was a pillowy slab of white bread, crustless, filled with soft egg salad so creamy it tasted of custard. It cost 280 yen, about two dollars.",
+     "I ate it standing outside on the pavement, watching salarymen walk to the station in perfectly pressed suits, and I realized I was happier than I had been in weeks. It was cold, I was jet-lagged, and nothing else mattered at that moment."
+    ]
+   },
+   {
+    "heading": "Small courtesies",
+    "paragraphs": [
+     "The cashier bowed slightly, scanned my sandwich, and asked something I did not understand. A colleague later told me it was whether I wanted it warmed or if I needed chopsticks. She handed back my change with both hands, coins placed gently in my palm, a small ritual of respect repeated thousands of times each day.",
+     "Nothing was grand. Everything was careful. Shelves were stocked in tidy rows, bathrooms were spotless, and the staff acted as if my two-dollar purchase mattered. I have received worse service in restaurants where the entree cost fifty dollars and nobody looked up."
+    ]
+   },
+   {
+    "heading": "What I brought home",
+    "paragraphs": [
+     "Back home, I tried making that sandwich. It turns out the trick is Japanese mayonnaise, with more egg yolk and a touch of rice vinegar, plus a pinch of sugar in the eggs. Soft milk bread helps too. It was close, but not quite the same.",
+     "I suspect the difference is the ritual. Some foods taste best in the cool morning, in a foreign city, with a stranger quietly caring about your breakfast. I still make the sandwich on Sunday mornings, and it still reminds me of Shinjuku."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Postgres Indexes You Probably Do Not Need",
+  "subtitle": "Every index speeds up reads and slows down writes. A checklist for finding the ones quietly costing you.",
+  "summary": "A technical guide to auditing unused and redundant PostgreSQL indexes, with the queries and trade-offs to consider before dropping any.",
+  "tags": [
+   "software",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "The hidden cost",
+    "paragraphs": [
+     "Each index on a table must be updated on every insert, update, and delete that touches its columns. On a table with twelve indexes, a single insert writes to thirteen places. I once inherited an events table where writes took 40 milliseconds, and nine of its eleven indexes had never been used.",
+     "Indexes also consume disk and memory. They compete with your actual data for cache space, which slows down the very reads they were created to help. Teams often add them in a panic during an incident and never revisit the decision. The real cost is attention, not storage."
+    ]
+   },
+   {
+    "heading": "Finding the dead ones",
+    "paragraphs": [
+     "PostgreSQL tracks usage in the view pg_stat_user_indexes. Query it for indexes where idx_scan equals zero, ordered by pg_relation_size descending. Be careful: statistics reset on restart or after a crash, so check that your counters cover at least a full business cycle, ideally a month. Run the same query again after a week to confirm that the numbers still agree.",
+     "Also look for duplicates. An index on (user_id) is redundant if you already have (user_id, created_at), because the composite index can serve the same lookups. Check your migrations history too, since duplicates tend to accumulate after refactors. Do this quarterly."
+    ]
+   },
+   {
+    "heading": "Dropping safely",
+    "paragraphs": [
+     "Never drop an index in production without a plan. Use DROP INDEX CONCURRENTLY to avoid locking the table, and save the original CREATE INDEX statement in a migration so you can restore it quickly. Do one at a time, and watch query latency for a day between each.",
+     "Unique and primary key indexes enforce constraints, so leave them alone. On that events table, removing nine indexes cut write latency from 40 to 11 milliseconds, and nobody noticed anything else, which is exactly how a good cleanup should feel."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Saying No at Work, Politely and Without Guilt",
+  "subtitle": "A three-part script for declining requests while keeping your reputation and your weekend.",
+  "summary": "Career advice on refusing extra work diplomatically, with sample phrasing and a framework for deciding what to accept.",
+  "tags": [
+   "career",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "Why yes is expensive",
+    "paragraphs": [
+     "Early in my career I said yes to everything. Review this deck, join this committee, cover this on-call shift. By the end of my second year I was working 55-hour weeks and doing nothing particularly well. My manager finally told me, kindly, that being available was not the same as being valuable.",
+     "Each yes has an invisible price: something else you are now not doing. The difficulty is that the price is paid later, by someone else, often by you. I started tracking my commitments in a list, and seeing twenty-three open items was a sobering sight."
+    ]
+   },
+   {
+    "heading": "A three-part script",
+    "paragraphs": [
+     "Acknowledge, explain, offer. For example: thanks for thinking of me for the migration project. I am fully committed to the billing launch through March, so I could not do it justice. Could I suggest Priya, or would revisiting in April work?",
+     "Keep the explanation short and factual. Long justifications sound like invitations to negotiate. If someone pushes, repeat the core message calmly without adding new reasons, and offer the same alternative again. Warmth plus consistency is surprisingly hard to argue with."
+    ]
+   },
+   {
+    "heading": "Deciding what to accept",
+    "paragraphs": [
+     "I ask three questions. Does it advance something I care about? Does it have a clear end date? Can I drop something else to make room? If the answer to all three is no, the request is a decline. Writing those three questions on a sticky note by my monitor has stopped many impulsive yeses.",
+     "Declining gracefully tends to build trust rather than damage it. After I started saying no, colleagues began taking my yes more seriously, and my weekends came back. Nobody has ever remembered the project I turned down, only the ones I finished well."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Kimchi in a Studio Apartment: A Fermentation Story",
+  "subtitle": "Salt, patience, and a jar that hissed at me at 2 a.m. on the third night.",
+  "summary": "A practical and anecdotal guide to making a first batch of kimchi at home, with ratios, timelines, and the science of fermentation.",
+  "tags": [
+   "food",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "Why I started",
+    "paragraphs": [
+     "A Korean coworker brought a jar of homemade kimchi to a potluck, and I ate half of it standing by the table, ashamed but unable to stop. I asked how she made it, and she wrote down a rough recipe on the back of a receipt. I bought a large napa cabbage the next weekend and cleared a corner of my tiny counter.",
+     "My studio is 28 square meters. The kitchen shares a wall with my sleeping area. I was about to learn this matters, because the smell of garlic and fermenting cabbage does not stay politely on one side of a thin partition. I woke up hungry, which was not unpleasant."
+    ]
+   },
+   {
+    "heading": "Ratios and steps",
+    "paragraphs": [
+     "Cut two kilograms of napa cabbage into pieces, toss with 100 grams of coarse sea salt, and let it sit two hours, turning every 30 minutes. Rinse thoroughly. Mix a paste of 3 tablespoons gochugaru, 5 cloves of garlic, a thumb of ginger, 2 tablespoons fish sauce, and a teaspoon of sugar, then fold in sliced scallions and a handful of julienned radish.",
+     "Pack tightly into a glass jar, leaving 3 centimeters of space at the top. Leave at room temperature for 2 to 3 days, then refrigerate. Press the cabbage beneath its own brine with a clean spoon, so nothing floats up into the air and spoils."
+    ]
+   },
+   {
+    "heading": "The science and the hiss",
+    "paragraphs": [
+     "Salt draws out water and discourages unwanted microbes, while Lactobacillus bacteria, already on the cabbage, begin converting sugars into lactic acid and carbon dioxide. That gas is why my jar hissed and bubbled at 2 a.m., and why you should open the lid daily to release pressure.",
+     "By day three it tasted sharp, tangy, and alive. I have made it every month since, and the jar is gone within ten days. My neighbors have learned to accept the smell, and one now trades me eggs for a small container every other Sunday."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "A Year Without Social Media: What I Actually Measured",
+  "subtitle": "Less screen time, more reading, and one unexpected side effect that nobody had warned me about.",
+  "summary": "An honest account of quitting social media for twelve months, including tracked data on time, mood, and social contact.",
+  "tags": [
+   "productivity",
+   "health"
+  ],
+  "sections": [
+   {
+    "heading": "The setup",
+    "paragraphs": [
+     "On January first I deleted five apps and logged out of every account on my laptop. I told friends I was reachable by text and email, and then I started a spreadsheet. Each night I recorded my screen time, hours of reading, number of messages sent, and mood on a scale of one to five.",
+     "I was not trying to be virtuous. I was just curious whether the thing I used mindlessly was actually doing anything for me. I treated myself like a small experiment, and wrote everything down before bed, even when the number was embarrassing and I would rather have lied."
+    ]
+   },
+   {
+    "heading": "The numbers",
+    "paragraphs": [
+     "Average daily phone time dropped from 4 hours 12 minutes to 2 hours 5 minutes. Books finished rose from 6 the previous year to 29. My average mood score barely moved, from 3.4 to 3.6, which was a humbling result. I had expected a transformation.",
+     "What did change was my sleep, up by about 25 minutes a night, and my ability to sit through a long film without reaching for my phone. My attention felt less like a splintered windshield, and more like something I could actually aim."
+    ]
+   },
+   {
+    "heading": "The surprise",
+    "paragraphs": [
+     "The unexpected side effect was lonelier weekends in the first two months. I realized that I had been using social feeds as a substitute for actually contacting people. Once the feed was gone, I had to text friends directly, which felt awkward and then wonderful.",
+     "By December I was having more real conversations than before. I have returned to one platform, with a ten-minute daily limit, and I am watching myself carefully. If the numbers creep back up, the apps will be deleted again without ceremony."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Vinyl Versus Streaming: An Honest Opinion",
+  "subtitle": "I own 340 records and a subscription. Neither is better; they are just different ways of listening.",
+  "summary": "A music essay comparing vinyl and streaming without nostalgia or snobbery, focusing on attention, cost, and ritual.",
+  "tags": [
+   "music",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "The sound argument is mostly a distraction",
+    "paragraphs": [
+     "People love to debate whether vinyl sounds better. In blind tests, listeners often cannot tell a well-mastered record from a high-quality digital file. Vinyl has its own character, warm and slightly noisy, but it is a different flavor, not a superior one. Most of what people hear as warmth is mastering choices, since records are often mixed with a gentler dynamic range than their loud digital twins.",
+     "Streaming offers perfectly clean playback, instant access to millions of tracks, and the ability to listen in the car without a turntable strapped to the dashboard. For discovering music, it is plainly the better tool, and pretending otherwise is just snobbery."
+    ]
+   },
+   {
+    "heading": "What vinyl actually changes",
+    "paragraphs": [
+     "The real difference is behavior. A record is twenty minutes a side, and getting up to flip it is a natural pause. I rarely skip tracks, because skipping means walking across the room. I end up hearing whole albums the way the artist sequenced them, including the weird quiet song at the end of side two.",
+     "It also costs real money: 28 dollars for a new pressing. That price makes me listen more carefully, which is a strange kind of mindfulness bought at a record shop, and it has taught me to value albums I might otherwise have skipped after one song."
+    ]
+   },
+   {
+    "heading": "How I use both",
+    "paragraphs": [
+     "I stream for discovery, background music, and running. When something grabs me, I buy the record and give it a Sunday afternoon. About one in fifteen of my streamed favorites makes the leap, which keeps the shelf from overflowing. I also let friends borrow the records, which turns each one into a small shared conversation about listening.",
+     "Neither format is virtuous. The best listening setup is whichever one makes you actually pay attention to music, even if it is only twice a week, and with your phone face down in the other room. Pick whichever door gets you into the room, and then stay a while."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "How I Edit My Own Essays Without Going Mad",
+  "subtitle": "A five-pass system that separates thinking, cutting, and polishing so they stop fighting each other.",
+  "summary": "A writing process piece describing a five-pass editing method, from a structural pass to a final proofread, with specific habits.",
+  "tags": [
+   "writing",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "Why one pass fails",
+    "paragraphs": [
+     "For years I edited by reading from the top and fixing whatever bothered me. This failed in predictable ways. I would polish a paragraph beautifully, then realize three days later that the entire section had to be cut. I had spent my best effort on sentences that never survived.",
+     "The fix was to separate the types of edits, working from large to small, so that no polishing happens until structure is settled. It sounds obvious, but it took me eleven years and several wasted drafts to learn, and it was a quiet relief when it finally clicked."
+    ]
+   },
+   {
+    "heading": "The five passes",
+    "paragraphs": [
+     "Pass one: structure. I print the draft and write one-line summaries of each paragraph in the margin, then check whether the sequence makes sense. Pass two: cutting. I remove at least ten percent, starting with openings and endings. Pass three: clarity. Each sentence gets one idea, and weak verbs are replaced. Each pass has a single question, which keeps the work calm and the mind uncluttered.",
+     "Pass four: rhythm. I read aloud and mark where I stumble. Pass five: proofreading, done last, ideally on a different device or font, so my eyes see it freshly and catch the doubled words and the missing commas. The order matters more than the effort."
+    ]
+   },
+   {
+    "heading": "Tools and limits",
+    "paragraphs": [
+     "I give myself a rule of two days between passes one and two, because distance reveals what you cannot see up close. For short pieces, I compress this into an afternoon with a long walk in the middle. Recently I even began leaving drafts overnight on my desk, face down.",
+     "Perfection is not available. At some point you must publish, and the final essay will still have a flaw or two. Readers forgive roughness when the thinking is honest, and they rarely forgive polish with nothing underneath. That honesty is the thing worth protecting through every pass."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Mexico City on Foot: Five Days, Fourteen Tacos",
+  "subtitle": "A walking itinerary through Roma, Condesa, and the Centro, organized around lunch and the occasional hill.",
+  "summary": "Travel and food notes from a five-day walking tour of Mexico City, including neighborhoods, prices, altitude advice, and specific taco stops.",
+  "tags": [
+   "travel",
+   "food"
+  ],
+  "sections": [
+   {
+    "heading": "Altitude and rhythm",
+    "paragraphs": [
+     "Mexico City sits at 2,240 meters, and I felt it on my first afternoon: a pounding head and breathless stairs. Drink more water than seems reasonable, go easy on alcohol for two days, and carry a small snack. By day three, my lungs stopped complaining.",
+     "I settled into a rhythm that suited the city: a long walk in the morning, a big lunch around 2 p.m., a rest, and a late evening wander when the streets filled with families and vendors, and the air finally cooled."
+    ]
+   },
+   {
+    "heading": "Neighborhoods",
+    "paragraphs": [
+     "Roma and Condesa are leafy, with art nouveau houses, cafes, and dog walkers at every corner. I walked the loop around Parque Mexico twice, each time noticing something new: a bookshop in a converted garage, a woman selling tamales from a basket on her bicycle.",
+     "The Centro is louder and more intense. The Zocalo is vast, and the cathedral leans slightly because the ground beneath is former lakebed. Allow a full morning for the Museo Nacional de Antropologia, which is free on Sundays for residents but absolutely worth the ticket otherwise."
+    ]
+   },
+   {
+    "heading": "Fourteen tacos",
+    "paragraphs": [
+     "Tacos al pastor from a stand in Roma Norte, 18 pesos each, shaved from a spinning spit with a sliver of pineapple. Tacos de suadero, soft and slightly crisp. Tacos de canasta, steamed in baskets and wrapped in paper, sold from bicycles for 10 pesos.",
+     "Fourteen in five days is, I admit, a conservative count. Vendors are patient with bad Spanish, and a smile and the word gracias get you surprisingly far. Carry small bills, because nobody can break a 500 peso note at nine in the morning."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Why Compound Interest Feels Slow, Then Sudden",
+  "subtitle": "The math is simple and the psychology is brutal. A look at why the first ten years feel pointless.",
+  "summary": "An explainer on compound growth that shows how early returns look small and later returns accelerate, with concrete figures and a lesson in patience.",
+  "tags": [
+   "money",
+   "science"
+  ],
+  "sections": [
+   {
+    "heading": "The doubling problem",
+    "paragraphs": [
+     "Suppose you invest 5,000 dollars at 7 percent annually. After ten years it is roughly 9,836, nearly double. After twenty years, 19,348. After thirty, 38,061. After forty, 74,872. The money doubles roughly every ten years, but the dollar gain in each decade grows larger and larger.",
+     "In the first decade you gain about 4,800 dollars. In the fourth decade you gain about 36,800. The rate has not changed at all, only the base, which keeps growing under your feet while you sleep, eat, and forget you invested."
+    ]
+   },
+   {
+    "heading": "Why it feels like nothing",
+    "paragraphs": [
+     "Humans experience growth linearly. We expect that if ten years produced a modest bump, twenty will produce twice as much. When year eight shows only a few thousand dollars of gain, it feels like the strategy is not working, and many people quit or chase something faster.",
+     "This is the same reason a lily pad that doubles daily seems harmless until the last two days, when it covers half the pond and then the entire pond. Exponential curves hide their drama in the final stretch, and patience is the entry fee."
+    ]
+   },
+   {
+    "heading": "What to do with this",
+    "paragraphs": [
+     "Start early, even with small amounts, because time is the dominant variable. A 25-year-old investing 200 dollars monthly until 35 and then stopping typically beats a 35-year-old who invests 200 monthly until 65, in many scenarios. Ten early years can outrun thirty late ones, which sounds wrong until you run the numbers yourself.",
+     "Do not interrupt the process. Each withdrawal removes not only the money but all the future doublings it would have produced. Boring consistency is the real superpower, and the market rewards those who simply remain in the room. I now set the automatic transfer and forget the dashboard entirely."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Reading One Poem a Day, and What It Did to My Attention",
+  "subtitle": "Two minutes each morning for 300 days, and the slow, odd ways my reading and my thinking changed.",
+  "summary": "A reflective essay about a daily poetry habit, including the practicalities of choosing poems and the effects on focus and mood.",
+  "tags": [
+   "books",
+   "writing"
+  ],
+  "sections": [
+   {
+    "heading": "A small rule",
+    "paragraphs": [
+     "I began on a whim last January with a rule so small it embarrassed me: read one poem every morning, before email, and do nothing else with it. No analysis, no notes, no sharing. Just read it slowly, once aloud if no one else was around, and then close the book.",
+     "I picked an anthology of about 400 pages from a used shop for six dollars, with someone's pencil notes in the margins. I read it in order and refused to skip the ones I did not understand. Some mornings that meant staring at a page of unfamiliar imagery and feeling slightly stupid, which turned out to be a healthy way to begin a day."
+    ]
+   },
+   {
+    "heading": "What changed",
+    "paragraphs": [
+     "Within two months, I noticed I read ordinary prose differently, more carefully, as if each sentence deserved a pause. Poems train you to hold uncertainty. You cannot skim your way to understanding a poem of fourteen lines, and that humility spilled over into other kinds of reading.",
+     "I also began noticing images in daily life: a gray heron standing in a drainage ditch, the way steam rose off a neighbor's roof. Poems gave me small frames to look through, and the ordinary world began to look edited."
+    ]
+   },
+   {
+    "heading": "Favorites and failures",
+    "paragraphs": [
+     "Roughly one poem in six made me stop and re-read it. One in twenty brought me to tears, unexpectedly, in the middle of making toast. Many I did not understand at all, and I let them be, trusting they might land another year. Some did, months later, when a certain light on the wall or a stray remark suddenly made a line open like a window.",
+     "If you try this, choose a book you can leave on the kitchen table. Visibility is the whole trick. The habit survives because the book is always in the way, sitting there beside the salt and the mail, patiently asking for two minutes."
+    ]
+   }
+  ]
+ },
+ {
+  "title": "Standing Desks Did Not Fix My Back",
+  "subtitle": "Six months standing for half my workday, and the boring conclusion that movement beats posture.",
+  "summary": "A health and productivity piece reporting on a six-month standing desk experiment and the research on why movement matters more than position.",
+  "tags": [
+   "health",
+   "productivity"
+  ],
+  "sections": [
+   {
+    "heading": "The promise",
+    "paragraphs": [
+     "When my lower back began aching last spring, I did what many desk workers do and bought an adjustable standing desk, a 540 dollar purchase that felt like a medical intervention. Articles promised relief, better energy, and even longer life. I stood for four hours a day, using a timer, and kept careful notes.",
+     "By week six, my back ache had not improved. My feet hurt instead, and I had developed a minor case of calf swelling that my physiotherapist found rather funny, though she was kind about it and gave me a pair of compression socks."
+    ]
+   },
+   {
+    "heading": "What the research actually says",
+    "paragraphs": [
+     "A 2018 review of standing desk studies found little evidence that standing reduces back pain in a meaningful way, and some evidence that prolonged standing can cause its own discomfort. The problem is not sitting itself, but staying still. Static posture, whether seated or upright, loads the same tissues for hours.",
+     "What helps is variation: changing position often, and moving in short bursts. Walking for two to five minutes every half hour shows better results for blood sugar and stiffness than any fixed posture. The best desk, it seems, is the one you keep leaving, and the best posture is the next one."
+    ]
+   },
+   {
+    "heading": "What worked for me",
+    "paragraphs": [
+     "I set a timer for 30 minutes and now stand, stretch, or walk to refill water whenever it rings. I also added 10 minutes of hip and core exercises each morning, recommended by my physiotherapist. Within a month, my back pain had faded to a faint nuisance.",
+     "I still use the desk, mostly for phone calls and quick tasks. It is a fine tool. It just is not a cure, and neither is any chair. The cure, I suspect, is a body that is allowed to wander through the day."
+    ]
+   }
+  ]
+ }
+]
