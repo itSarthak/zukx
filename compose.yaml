@@ -45,6 +45,92 @@ services:
         mc alias set zukx http://minio:9000 zukx-local-minio zukx-local-minio-pass
         mc mb --ignore-existing zukx/zukx
         mc anonymous set none zukx/zukx
+  notification-worker:
+    profiles: [worker]
+    build:
+      context: ../notification-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Least-privilege role created by scripts/worker-role.sql (no access to comments.body).
+      WORKER_DATABASE_URL: postgres://zukx_worker:zukx-local-worker@postgres:5432/zukx
+      # "noop" accepts every signal without calling Supabase; "supabase" publishes for real.
+      WORKER_BROADCASTER: ${WORKER_BROADCASTER:-noop}
+      SUPABASE_URL: ${SUPABASE_URL:-http://supabase-gateway:8000}
+      SUPABASE_PUBLISHER_KEY: ${SUPABASE_PUBLISHER_KEY:-}
+      WORKER_HEALTH_PORT: "8081"
+      # Fast locally; the worker itself defaults to 12s so a hosted database can sleep less rarely.
+      WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-1s}
+    ports:
+      - "127.0.0.1:8081:8081"
+  # Local Supabase Realtime for the live inbox badge and author toasts. Only the pieces the app
+  # uses: a Supabase Postgres, the Realtime server, and a small gateway on 127.0.0.1:54321.
+  # Start with: docker compose --profile supabase up -d. Local-only secrets, never reuse them.
+  supabase-db:
+    profiles: [supabase]
+    image: supabase/postgres:17.12.0.006
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      POSTGRES_PORT: "5432"
+      PGPORT: "5432"
+      POSTGRES_DB: postgres
+      PGDATABASE: postgres
+      POSTGRES_PASSWORD: zukx-local-supabase-db
+      PGPASSWORD: zukx-local-supabase-db
+      JWT_EXP: "3600"
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal"]
+    ports:
+      - "127.0.0.1:54322:5432"
+    volumes:
+      - supabase-db-data:/var/lib/postgresql/data
+      - supabase-db-config:/etc/postgresql-custom
+      - ./containers/supabase/realtime-schema.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  supabase-realtime:
+    profiles: [supabase]
+    image: supabase/realtime:v2.188.0
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+    environment:
+      PORT: "4000"
+      DB_HOST: supabase-db
+      DB_PORT: "5432"
+      DB_USER: supabase_admin
+      DB_PASSWORD: zukx-local-supabase-db
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: supabaserealtime
+      # Must match scripts/supabase-local-keys.py, which signs the anon and service keys.
+      API_JWT_SECRET: zukx-local-supabase-jwt-secret-not-for-production
+      METRICS_JWT_SECRET: zukx-local-supabase-jwt-secret-not-for-production
+      SECRET_KEY_BASE: zukx-local-supabase-secret-key-base-not-for-production-0123456789abcdef0123456789abcdef
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+    volumes:
+      - ./containers/supabase/realtime-entrypoint.sh:/docker-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+    command: ["/app/bin/server"]
+  supabase-gateway:
+    profiles: [supabase]
+    image: nginx:1.29-alpine
+    depends_on:
+      - supabase-realtime
+    ports:
+      - "127.0.0.1:54321:8000"
+    volumes:
+      - ./containers/supabase/gateway.conf:/etc/nginx/conf.d/default.conf:ro
   postgres-test:
     profiles: [test]
     image: postgres:17-alpine
@@ -57,6 +143,7 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck: *postgres-health
+    # The test database also hosts the worker role used by the Go claim and lease tests.
   minio-test:
     profiles: [test]
     image: *minio-image
@@ -87,3 +174,5 @@ services:
 volumes:
   postgres-data:
   minio-data:
+  supabase-db-data:
+  supabase-db-config:
