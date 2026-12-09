@@ -91,6 +91,10 @@ class ReaderIT {
       var article = json.readTree(get(http, path + "/posts/first-post"));
       assertEquals("First", article.path("title").asText());
       assertEquals(
+          first.toString(),
+          article.path("postId").asText(),
+          "The reader needs the post id to load engagement");
+      assertEquals(
           "http://localhost:3000/@" + path.substring(path.lastIndexOf('/') + 1) + "/first-post",
           article.path("canonicalUrl").asText());
       assertEquals(

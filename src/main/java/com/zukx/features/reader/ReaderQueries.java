@@ -106,6 +106,7 @@ public class ReaderQueries {
           String canonical = row.getString("canonical_url_override");
           return new Article(
               "public",
+              row.getObject("id", UUID.class),
               handle,
               author.profile().name(),
               slug,
@@ -363,6 +364,7 @@ public class ReaderQueries {
 
   public record Article(
       String state,
+      UUID postId,
       String handle,
       String authorName,
       String slug,
