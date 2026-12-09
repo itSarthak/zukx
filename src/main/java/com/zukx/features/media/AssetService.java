@@ -36,7 +36,8 @@ public class AssetService {
         default -> throw new IllegalArgumentException();
       }
     } catch (Exception failure) {
-      LOG.errorf(failure, "Asset upload failed for provider=%s key=%s mime=%s", provider, key, mime);
+      LOG.errorf(
+          failure, "Asset upload failed for provider=%s key=%s mime=%s", provider, key, mime);
       throw new WebApplicationException(503);
     }
     try (var connection = database.getConnection();
