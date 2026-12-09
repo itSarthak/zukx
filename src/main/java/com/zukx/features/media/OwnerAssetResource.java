@@ -2,6 +2,7 @@ package com.zukx.features.media;
 
 import static com.zukx.shared.security.OwnerIdentity.author;
 
+import com.zukx.features.engagement.service.EngagementRateLimiter;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -22,6 +23,8 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 @Path("/api/v1/me/assets")
 public class OwnerAssetResource {
   @Inject AssetService assets;
+  @Inject UploadQuota quota;
+  @Inject EngagementRateLimiter limiter;
 
   @POST
   @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -30,10 +33,15 @@ public class OwnerAssetResource {
     if (file == null) {
       throw new WebApplicationException(422);
     }
-    return Response.status(201)
-        .type(MediaType.APPLICATION_JSON)
-        .entity(assets.upload(author(security), file.uploadedFile(), file.contentType()))
-        .build();
+    UUID account = author(security);
+    limiter.check(account, EngagementRateLimiter.Kind.UPLOAD);
+    quota.require(account, file.size());
+    try (var slot = quota.acquire()) {
+      return Response.status(201)
+          .type(MediaType.APPLICATION_JSON)
+          .entity(assets.upload(account, file.uploadedFile(), file.contentType()))
+          .build();
+    }
   }
 
   @GET
