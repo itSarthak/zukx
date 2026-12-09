@@ -1,6 +1,7 @@
 package com.zukx.features.identity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zukx.features.media.DefaultAvatars;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -35,6 +36,7 @@ public class GoogleIdentityService {
   @Inject ObjectMapper json;
   @Inject AgroalDataSource database;
   @Inject GoogleTokenExchange google;
+  @Inject DefaultAvatars defaultAvatars;
 
   @ConfigProperty(name = "zukx.google.client-id")
   Optional<String> clientId;
@@ -142,6 +144,18 @@ public class GoogleIdentityService {
     if (!signupMode.equals("open") && !signupMode.equals("closed")) {
       throw new WebApplicationException(503);
     }
+    Resolved resolved = lookupOrCreate(identity, email);
+    if (resolved.created()) {
+      // Only the sign-in that created the account; later sign-ins and removals are left alone.
+      // Runs after the connection above is released so a burst of first logins cannot starve the
+      // pool.
+      defaultAvatars.assign(resolved.signedIn().authorId());
+    }
+    return resolved.signedIn();
+  }
+
+  private Resolved lookupOrCreate(GoogleTokenExchange.VerifiedIdentity identity, String email)
+      throws SQLException {
     try (var connection = database.getConnection()) {
       if (signupMode.equals("closed")) {
         try (var statement =
@@ -153,29 +167,34 @@ public class GoogleIdentityService {
             if (!result.next()) {
               throw new WebApplicationException(401);
             }
-            return new SignedIn(result.getObject(1, UUID.class), result.getInt(2));
+            return new Resolved(
+                new SignedIn(result.getObject(1, UUID.class), result.getInt(2)), false);
           }
         }
       }
       try (var statement =
           connection.prepareStatement(
               """
-          INSERT INTO authors (id, email, google_subject, first_name, last_name)
-          VALUES (?, ?, ?, ?, ?)
-          ON CONFLICT (email) DO UPDATE SET google_subject = authors.google_subject
+          INSERT INTO authors (id, email, google_subject, first_name, last_name, display_name)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT (email) DO UPDATE SET google_subject = authors.google_subject,
+              display_name = coalesce(authors.display_name, EXCLUDED.display_name)
           WHERE authors.google_subject = EXCLUDED.google_subject
-          RETURNING id, setup_step
+          RETURNING id, setup_step, (xmax = 0) AS inserted
           """)) {
         statement.setObject(1, UUID.randomUUID());
         statement.setString(2, email);
         statement.setString(3, identity.subject());
         statement.setString(4, profileName(identity.firstName()));
         statement.setString(5, profileName(identity.lastName()));
+        statement.setString(6, displayName(identity));
         try (var result = statement.executeQuery()) {
           if (!result.next()) {
             throw new WebApplicationException(401);
           }
-          return new SignedIn(result.getObject(1, UUID.class), result.getInt(2));
+          return new Resolved(
+              new SignedIn(result.getObject(1, UUID.class), result.getInt(2)),
+              result.getBoolean(3));
         }
       }
     }
@@ -234,6 +253,20 @@ public class GoogleIdentityService {
         0, name.offsetByCodePoints(0, Math.min(80, name.codePointCount(0, name.length()))));
   }
 
+  /** The Google profile name shown to other readers; never derived from the email. */
+  private static String displayName(GoogleTokenExchange.VerifiedIdentity identity) {
+    String name = profileName(identity.name());
+    if (name == null || name.isEmpty()) {
+      name =
+          profileName(
+              ((identity.firstName() == null ? "" : identity.firstName())
+                      + " "
+                      + (identity.lastName() == null ? "" : identity.lastName()))
+                  .strip());
+    }
+    return name == null || name.isEmpty() ? null : name;
+  }
+
   private static String randomToken() {
     byte[] bytes = new byte[32];
     RANDOM.nextBytes(bytes);
@@ -265,6 +298,8 @@ public class GoogleIdentityService {
   public record Callback(String code, String state, String transaction) {}
 
   public record SignedIn(UUID authorId, int setupStep) {}
+
+  private record Resolved(SignedIn signedIn, boolean created) {}
 
   private record Transaction(
       String state, String nonce, String verifier, String redirect, long expiresAt) {}

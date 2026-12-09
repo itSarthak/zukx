@@ -30,6 +30,52 @@ class PublicMediaIT {
   @TempDir java.nio.file.Path temporary;
 
   @Test
+  void servesAnyNonPrivateAccountsProfileImageButNothingElseOfAHandlelessReader() throws Exception {
+    UUID reader = UUID.randomUUID();
+    UUID photo = UUID.randomUUID();
+    UUID other = UUID.randomUUID();
+    byte[] png =
+        Base64.getDecoder()
+            .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAO+jRZkAAAAASUVORK5CYII=");
+    var file = Files.write(temporary.resolve("reader.png"), png);
+    minio.store(photo.toString(), file, "image/png");
+    minio.store(other.toString(), file, "image/png");
+    try (var connection = database.getConnection();
+        var statement = connection.createStatement();
+        var http = HttpClient.newHttpClient()) {
+      // Real readers have no handle: only an email and a Google subject.
+      statement.executeUpdate(
+          "INSERT INTO authors (id, email, google_subject) VALUES ('%s', '%s@example.test', 'reader-%s')"
+              .formatted(reader, reader, reader));
+      for (UUID asset : new UUID[] {photo, other}) {
+        statement.executeUpdate(
+            "INSERT INTO assets (id, owner_author_id, storage_key, mime_type, size_bytes) "
+                + "VALUES ('%s', '%s', 'minio/%s', 'image/png', %d)"
+                    .formatted(asset, reader, asset, png.length));
+      }
+      statement.executeUpdate(
+          "UPDATE authors SET profile_image_asset_id = '%s' WHERE id = '%s'"
+              .formatted(photo, reader));
+      var profile =
+          HttpRequest.newBuilder(base.resolve("/api/v1/reader/media/" + photo + "/content"))
+              .build();
+      var unrelated =
+          HttpRequest.newBuilder(base.resolve("/api/v1/reader/media/" + other + "/content"))
+              .build();
+      assertEquals(200, http.send(profile, BodyHandlers.discarding()).statusCode());
+      // Only the profile image is public for an account without a wall.
+      assertEquals(404, http.send(unrelated, BodyHandlers.discarding()).statusCode());
+      statement.executeUpdate("UPDATE authors SET visibility_code = 2 WHERE id = '" + reader + "'");
+      assertEquals(404, http.send(profile, BodyHandlers.discarding()).statusCode());
+      statement.executeUpdate("UPDATE authors SET visibility_code = 1 WHERE id = '" + reader + "'");
+      assertEquals(200, http.send(profile, BodyHandlers.discarding()).statusCode());
+    } finally {
+      minio.remove(photo.toString());
+      minio.remove(other.toString());
+    }
+  }
+
+  @Test
   void requiresAnEligibleReferenceAndRevokesReadsWhenTheAuthorGoesPrivate() throws Exception {
     UUID author = OwnerApi.author(database);
     UUID asset = UUID.randomUUID();

@@ -3,6 +3,8 @@ package com.zukx.features.identity;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,6 +12,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.zukx.support.AuthorPublishingFixtures;
+import com.zukx.support.EngagementApi;
+import com.zukx.support.OwnerApi;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -50,6 +55,7 @@ class GoogleIdentityIT {
 
   @TestHTTPResource URI base;
   @Inject ObjectMapper json;
+  @Inject AgroalDataSource database;
 
   @ConfigProperty(name = "zukx.auth.service-signing-secret")
   String serviceSigningKey;
@@ -76,6 +82,134 @@ class GoogleIdentityIT {
           401, complete(client, "unverified-" + email, "subject-a", false, false).statusCode());
       assertEquals(
           401, complete(client, "wrong-nonce-" + email, "subject-a", true, true).statusCode());
+    }
+  }
+
+  @Test
+  void signsInAReaderWithoutAHandleAndKeepsTheGoogleDisplayName() throws Exception {
+    String email = UUID.randomUUID() + "@example.test";
+    try (var client = HttpClient.newHttpClient()) {
+      var created = complete(client, email, "reader-subject", true, false);
+      assertEquals(200, created.statusCode());
+      var body = json.readTree(created.body());
+      UUID reader = UUID.fromString(body.path("authorId").asText());
+      assertEquals(1, body.path("setupStep").asInt(), "A reader stays at the first setup step");
+
+      try (var connection = database.getConnection();
+          var row =
+              connection.prepareStatement(
+                  "SELECT handle, display_name FROM authors WHERE id = ?")) {
+        row.setObject(1, reader);
+        try (var rows = row.executeQuery()) {
+          assertTrue(rows.next());
+          assertEquals(null, rows.getString("handle"));
+          assertEquals("Mira Writer", rows.getString("display_name"));
+        }
+        try (var rename =
+            connection.prepareStatement(
+                "UPDATE authors SET display_name = 'Chosen' WHERE id = ?")) {
+          rename.setObject(1, reader);
+          rename.executeUpdate();
+        }
+      }
+      complete(client, email, "reader-subject", true, false);
+
+      var viewer =
+          client.send(
+              EngagementApi.get(base, serviceSigningKey, reader, "/me/viewer"),
+              HttpResponse.BodyHandlers.ofString());
+      assertEquals(200, viewer.statusCode());
+      assertEquals(
+          "Chosen",
+          json.readTree(viewer.body()).path("displayName").asText(),
+          "A later sign-in must not overwrite the stored display name");
+      assertFalse(viewer.body().contains(email));
+
+      var engagement =
+          client.send(
+              EngagementApi.get(
+                  base, serviceSigningKey, reader, "/posts/" + UUID.randomUUID() + "/engagement"),
+              HttpResponse.BodyHandlers.discarding());
+      assertEquals(404, engagement.statusCode(), "A handle-less account is a valid reader");
+    }
+  }
+
+  @Test
+  void givesAFirstTimeAccountADefaultAvatarOnceAndNeverReappliesIt() throws Exception {
+    String email = UUID.randomUUID() + "@example.test";
+    try (var client = HttpClient.newHttpClient()) {
+      UUID account =
+          UUID.fromString(
+              json.readTree(complete(client, email, "avatar-subject", true, false).body())
+                  .path("authorId")
+                  .asText());
+      UUID avatar = profileImage(account);
+      assertNotNull(avatar, "A first sign-in assigns a default profile image");
+
+      try (var connection = database.getConnection();
+          var row =
+              connection.prepareStatement(
+                  "SELECT owner_author_id, mime_type, storage_key FROM assets WHERE id = ?")) {
+        row.setObject(1, avatar);
+        try (var rows = row.executeQuery()) {
+          assertTrue(rows.next(), "The image is a stored asset");
+          assertEquals(account, rows.getObject("owner_author_id", UUID.class));
+          assertEquals("image/png", rows.getString("mime_type"));
+          assertTrue(rows.getString("storage_key").endsWith("/" + avatar));
+        }
+      }
+      var served =
+          client.send(
+              OwnerApi.request(base, serviceSigningKey, account, "/assets/" + avatar + "/content")
+                  .GET()
+                  .build(),
+              HttpResponse.BodyHandlers.ofByteArray());
+      assertEquals(200, served.statusCode(), "The owner can read the default image back");
+      assertEquals(
+          "image/png", served.headers().firstValue("content-type").orElse(""), "It is a PNG");
+
+      complete(client, email, "avatar-subject", true, false);
+      assertEquals(avatar, profileImage(account), "A later sign-in keeps the same image");
+
+      try (var connection = database.getConnection();
+          var clear =
+              connection.prepareStatement(
+                  "UPDATE authors SET profile_image_asset_id = NULL WHERE id = ?")) {
+        clear.setObject(1, account);
+        clear.executeUpdate();
+      }
+      complete(client, email, "avatar-subject", true, false);
+      assertNull(profileImage(account), "A reader who removed the image does not get one back");
+    }
+  }
+
+  @Test
+  void eachNewAccountOwnsItsOwnCopyOfTheAvatar() throws Exception {
+    try (var client = HttpClient.newHttpClient()) {
+      var images = new java.util.HashSet<UUID>();
+      for (int i = 0; i < 3; i++) {
+        String email = UUID.randomUUID() + "@example.test";
+        UUID account =
+            UUID.fromString(
+                json.readTree(complete(client, email, "copy-" + i, true, false).body())
+                    .path("authorId")
+                    .asText());
+        images.add(profileImage(account));
+      }
+      assertEquals(3, images.size(), "Assets are per account, never shared between accounts");
+    }
+  }
+
+  private UUID profileImage(UUID account) throws Exception {
+    try (var connection = database.getConnection();
+        var row =
+            connection.prepareStatement(
+                "SELECT profile_image_asset_id FROM authors WHERE id = ?")) {
+      row.setObject(1, account);
+      try (var rows = row.executeQuery()) {
+        assertTrue(rows.next());
+        return rows.getObject(1, UUID.class);
+      }
     }
   }
 
@@ -247,6 +381,8 @@ class GoogleIdentityIT {
                     fixture.email(),
                     "email_verified",
                     fixture.verified(),
+                    "name",
+                    "Mira Writer",
                     "given_name",
                     "Mira",
                     "family_name",

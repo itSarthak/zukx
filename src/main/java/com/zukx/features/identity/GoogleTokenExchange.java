@@ -106,7 +106,8 @@ class GoogleTokenExchange {
           claims.getSubject(),
           claims.getStringClaim("email"),
           claims.getStringClaim("given_name"),
-          claims.getStringClaim("family_name"));
+          claims.getStringClaim("family_name"),
+          claims.getStringClaim("name"));
     } catch (WebApplicationException failure) {
       throw failure;
     } catch (IOException failure) {
@@ -142,5 +143,6 @@ class GoogleTokenExchange {
     }
   }
 
-  record VerifiedIdentity(String subject, String email, String firstName, String lastName) {}
+  record VerifiedIdentity(
+      String subject, String email, String firstName, String lastName, String name) {}
 }
