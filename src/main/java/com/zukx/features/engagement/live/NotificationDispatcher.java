@@ -372,8 +372,9 @@ public class NotificationDispatcher {
 
   private void overflow() {
     dropped.incrementAndGet();
-    // The row is still pending in the database; the sweep sends it once there is room.
-    recovery.request(Duration.ofSeconds(5));
+    // The row is still pending in the database, but it is not due until its grace window ends.
+    // A sweep that runs earlier finds nothing and does not run again, so ask for one after it.
+    recovery.request(settings.grace().plusSeconds(1));
   }
 
   private void flushLikes() {
