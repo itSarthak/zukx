@@ -2,12 +2,15 @@ package com.zukx.features.engagement.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.zukx.features.engagement.api.EngagementErrors;
+import com.zukx.features.engagement.live.LikeToast;
+import com.zukx.features.engagement.live.NotificationCreated;
 import com.zukx.features.engagement.persistence.NotificationQueries;
 import com.zukx.features.engagement.persistence.NotificationQueries.Row;
 import com.zukx.shared.http.CursorCodec;
 import com.zukx.shared.http.CursorCodec.Position;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.sql.Connection;
@@ -32,6 +35,8 @@ public class NotificationService {
   @Inject NotificationQueries queries;
   @Inject NotificationBoundary boundary;
   @Inject CursorCodec cursors;
+  @Inject Event<NotificationCreated> created;
+  @Inject Event<LikeToast> likeToasts;
 
   /**
    * Called inside the comment-insert transaction, so the notification and its outbox row commit or
@@ -47,23 +52,36 @@ public class NotificationService {
     if (recipient == null || recipient.equals(actor)) {
       return;
     }
-    queries.insertWithOutbox(
-        connection, recipient, actor, parent == null ? POST_COMMENT : COMMENT_REPLY, post, comment);
+    announce(
+        queries.insertWithOutbox(
+            connection,
+            recipient,
+            actor,
+            parent == null ? POST_COMMENT : COMMENT_REPLY,
+            post,
+            comment),
+        recipient);
   }
 
   /**
    * Called inside the like transaction when the like is new. Tells the article's author in their
-   * inbox (once per liker) and records the opt-in live toast signal. The toast follows the inbox
-   * item: a repeat like by the same person creates neither, so unlike and like again can never
-   * interrupt an author who is writing. Nobody is notified about their own like.
+   * inbox (once per liker) and announces the opt-in live toast. The toast follows the inbox item: a
+   * repeat like by the same person creates neither, so unlike and like again can never interrupt an
+   * author who is writing. Nobody is notified about their own like.
    */
   public void onLike(Connection connection, UUID post, UUID liker) throws SQLException {
     UUID recipient = queries.postAuthor(connection, post);
     if (recipient == null || recipient.equals(liker)) {
       return;
     }
-    if (queries.insertWithOutbox(connection, recipient, liker, POST_LIKE, post, null)) {
-      queries.insertLikeSignal(connection, post, liker);
+    UUID notification =
+        queries.insertWithOutbox(connection, recipient, liker, POST_LIKE, post, null);
+    if (notification != null) {
+      announce(notification, recipient);
+      UUID toastAuthor = queries.likeToastAuthor(connection, post, liker);
+      if (toastAuthor != null) {
+        likeToasts.fire(new LikeToast(toastAuthor, post));
+      }
     }
   }
 
@@ -76,7 +94,18 @@ public class NotificationService {
     if (author == null || author.equals(liker)) {
       return;
     }
-    queries.insertWithOutbox(connection, author, liker, COMMENT_LIKE, post, comment);
+    announce(
+        queries.insertWithOutbox(connection, author, liker, COMMENT_LIKE, post, comment), author);
+  }
+
+  /**
+   * Tells the live sender about a new notification. Observers run only after this transaction
+   * commits, so a rolled-back comment or like announces nothing.
+   */
+  private void announce(UUID notification, UUID recipient) {
+    if (notification != null) {
+      created.fire(new NotificationCreated(notification, recipient));
+    }
   }
 
   @Transactional(rollbackOn = Exception.class)

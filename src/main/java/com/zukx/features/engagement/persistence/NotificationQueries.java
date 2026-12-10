@@ -1,8 +1,10 @@
 package com.zukx.features.engagement.persistence;
 
+import com.zukx.features.engagement.live.RealtimeSettings;
 import com.zukx.features.engagement.service.AccountNames;
 import com.zukx.features.engagement.service.EngagementVisibility;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -13,6 +15,8 @@ import java.util.UUID;
 
 @ApplicationScoped
 public class NotificationQueries {
+  @Inject RealtimeSettings realtime;
+
   /**
    * A notification is available only while its comment (if it has one) is live and its article is
    * engageable. An article like has no comment, so {@code c} is NULL and counts as live. {@code p}
@@ -70,9 +74,13 @@ public class NotificationQueries {
   /**
    * Inserts the inbox item and its outbox row. A repeat of the same event (same comment, or the
    * same actor liking the same target again) hits a unique index and is a no-op. {@code comment} is
-   * null only for an article like. Returns whether a new item was created.
+   * null only for an article like. Returns the new notification's id, or null when nothing was
+   * created.
+   *
+   * <p>The outbox row is not due for a moment ({@code zukx.realtime.grace}): the sender announces a
+   * fresh notification straight after commit, and the grace keeps a recovery sweep from racing it.
    */
-  public boolean insertWithOutbox(
+  public UUID insertWithOutbox(
       Connection connection, UUID recipient, UUID actor, int kind, UUID post, UUID comment)
       throws SQLException {
     UUID id = UUID.randomUUID();
@@ -91,31 +99,34 @@ public class NotificationQueries {
         insert.setObject(6, comment);
       }
       if (insert.executeUpdate() == 0) {
-        return false;
+        return null;
       }
     }
     try (var outbox =
         connection.prepareStatement(
-            "INSERT INTO notification_outbox (notification_id) VALUES (?)")) {
+            "INSERT INTO notification_outbox (notification_id, next_attempt_at)"
+                + " VALUES (?, now() + make_interval(secs => ?))")) {
       outbox.setObject(1, id);
+      outbox.setDouble(2, realtime.grace().toMillis() / 1000.0);
       outbox.executeUpdate();
     }
-    return true;
+    return id;
   }
 
   /**
-   * Records a like for the author's live toast when they opted in and the liker is someone else.
+   * The article author's id when they opted into live like toasts and the liker is someone else,
+   * otherwise null.
    */
-  public void insertLikeSignal(Connection connection, UUID post, UUID liker) throws SQLException {
-    try (var insert =
+  public UUID likeToastAuthor(Connection connection, UUID post, UUID liker) throws SQLException {
+    try (var query =
         connection.prepareStatement(
-            "INSERT INTO author_activity_signals (id, author_id, post_id)"
-                + " SELECT ?, a.id, p.id FROM posts p JOIN authors a ON a.id = p.author_id"
+            "SELECT a.id FROM posts p JOIN authors a ON a.id = p.author_id"
                 + " WHERE p.id = ? AND a.live_activity_toasts AND a.id <> ?")) {
-      insert.setObject(1, UUID.randomUUID());
-      insert.setObject(2, post);
-      insert.setObject(3, liker);
-      insert.executeUpdate();
+      query.setObject(1, post);
+      query.setObject(2, liker);
+      try (var rows = query.executeQuery()) {
+        return rows.next() ? rows.getObject(1, UUID.class) : null;
+      }
     }
   }
 

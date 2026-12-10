@@ -45,6 +45,7 @@ services:
         mc alias set zukx http://minio:9000 zukx-local-minio zukx-local-minio-pass
         mc mb --ignore-existing zukx/zukx
         mc anonymous set none zukx/zukx
+  # Superseded: the backend now sends the live signal itself (see README). Kept only for reference.
   notification-worker:
     profiles: [worker]
     build:

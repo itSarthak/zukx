@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zukx.features.engagement.live.LiveEvents;
 import com.zukx.support.AuthorPublishingFixtures.Seed;
 import com.zukx.support.EngagementWorld;
 import io.agroal.api.AgroalDataSource;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 class AuthorSignalsTest {
   @Inject AgroalDataSource database;
   @Inject ObjectMapper json;
+  @Inject LiveEvents events;
   @TestHTTPResource URI base;
 
   @ConfigProperty(name = "zukx.auth.service-signing-secret")
@@ -34,7 +36,7 @@ class AuthorSignalsTest {
   }
 
   private long signals(UUID post) throws Exception {
-    return world.count("SELECT count(*) FROM author_activity_signals WHERE post_id = ?", post);
+    return events.toastsFor(post);
   }
 
   private void toggle(UUID author, boolean on) throws Exception {
@@ -79,7 +81,7 @@ class AuthorSignalsTest {
   }
 
   @Test
-  void aLikeCreatesASignalOnlyWhenTheSettingIsOn() throws Exception {
+  void aLikeAnnouncesAToastOnlyWhenTheSettingIsOn() throws Exception {
     Seed post = world.post();
     UUID reader = world.reader();
     String like = "/posts/" + post.postId() + "/like";
@@ -91,12 +93,13 @@ class AuthorSignalsTest {
     world.call(world.reader(), "PUT", like, null);
     assertEquals(1, signals(post.postId()));
     assertEquals(
-        1,
-        world.count(
-            "SELECT count(*) FROM author_activity_signals WHERE post_id = ? AND author_id = ?"
-                + " AND kind_code = 1 AND state = 1",
-            post.postId(),
-            post.authorId()));
+        post.authorId(),
+        events.toasts().stream()
+            .filter(toast -> toast.postId().equals(post.postId()))
+            .findFirst()
+            .orElseThrow()
+            .authorId(),
+        "The toast is addressed to the article's author");
 
     world.call(reader, "PUT", like, null);
     assertEquals(1, signals(post.postId()), "A repeated like does not signal again");
@@ -135,25 +138,5 @@ class AuthorSignalsTest {
     world.say(world.reader(), post.postId(), null, "A comment");
     world.say(post.authorId(), post.postId(), null, "My comment");
     assertEquals(0, signals(post.postId()));
-  }
-
-  @Test
-  void aSignalCarriesNoActorOrText() throws Exception {
-    Seed post = world.post();
-    toggle(post.authorId(), true);
-    world.call(world.reader(), "PUT", "/posts/" + post.postId() + "/like", null);
-    try (var connection = database.getConnection();
-        var query =
-            connection.prepareStatement(
-                "SELECT column_name FROM information_schema.columns WHERE table_name = 'author_activity_signals'");
-        var rows = query.executeQuery()) {
-      var names = new java.util.HashSet<String>();
-      while (rows.next()) {
-        names.add(rows.getString(1));
-      }
-      assertEquals(
-          java.util.Set.of("id", "author_id", "post_id", "kind_code", "state", "created_at"),
-          names);
-    }
   }
 }

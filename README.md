@@ -17,6 +17,31 @@ docker compose run --rm minio-init
 ./mvnw quarkus:dev
 ```
 
+Or let the helper do all of that, on JDK 21, and keep the ignored `.env` in step:
+
+```sh
+scripts/dev.sh               # Postgres + MinIO + Quarkus dev; the live signal is a no-op
+scripts/dev.sh --realtime    # also local Supabase Realtime, and live signals really sent
+scripts/dev.sh --noop        # back to the no-op signal
+```
+
+`--realtime` writes a marked block of local-only values into `.env` (safe to repeat) and applies the
+private-channel policy. The frontend still needs the matching values from the section "Local
+Supabase Realtime" below.
+
+To turn the live signal on in Render, build the three variables from the values the notification
+worker already uses and paste them in (Render, Environment, Edit as text):
+
+```sh
+scripts/render-env.sh                  # reads ../notification-worker/.env, copies to the clipboard
+scripts/render-env.sh other.env        # or another file, for example your Koyeb values
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_PUBLISHER_KEY=... scripts/render-env.sh
+scripts/render-env.sh --boundary-secret --print   # also generate ZUKX_NOTIFICATION_BOUNDARY_SECRET
+```
+
+It refuses a local (`http://127.0.0.1`) URL, shows the key only in part, and reminds you to stop the
+old worker afterwards.
+
 Run the integration checks with isolated Compose services:
 
 ```sh
@@ -56,18 +81,34 @@ settings. Names only; keep values in the ignored `.env` and the host's secret st
 | ------------------------------------------------------------------ | ---------------- | ----------------------------------------------------------------- |
 | `ZUKX_SERVICE_SIGNING_SECRET`                                      | Quarkus, Next.js | Verifies the service assertion that carries the signed-in account |
 | `ZUKX_NOTIFICATION_BOUNDARY_SECRET`                                | Quarkus          | Signs the "Mark all as read" boundary token (32+ characters)      |
-| `SUPABASE_URL`                                                     | Worker           | Supabase project that carries the private live-inbox signal       |
+| `ZUKX_REALTIME_BROADCASTER`                                        | Quarkus          | `off` (default, sends nothing), `noop` (accepts without sending; the `dev` default) or `supabase` |
+| `SUPABASE_URL`                                                     | Quarkus          | Supabase project origin that carries the private live-inbox signal (https; plain http only for a local gateway) |
+| `SUPABASE_PUBLISHER_KEY`                                           | Quarkus          | Server-held Supabase key used to publish `inbox_changed` and `activity_like` |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser          | Realtime subscription (publishable key only)                      |
 | `ZUKX_SUPABASE_JWT_SECRET`                                         | Next.js          | Mints the 300 s realtime token for the signed-in account          |
-| `SUPABASE_PUBLISHER_KEY`                                           | Worker           | Server-held key used to publish `inbox_changed`                   |
-| `WORKER_DATABASE_URL`                                              | Worker           | Connection for the least-privilege `zukx_worker` role             |
-| `WORKER_BROADCASTER`                                               | Worker           | Required: `noop` (local and tests, chosen explicitly) or `supabase`                |
 
-Apply `scripts/worker-role.sql` once after the Flyway migrations to create the
-`zukx_worker` role (pass `-v worker_password="'<secret>'"`; there is no default). It grants
-column-level access that excludes `comments.body` and lets the worker update only the queue
-processing columns.
-Start the worker locally with `docker compose --profile worker up --build -d notification-worker`.
+### Live notification signal
+
+The backend sends the live signal itself. When a comment or like commits, the new notification (and
+the opt-in author like toast) is handed to an in-memory queue after the transaction commits; one
+sender thread batches them into a single Supabase request, records the result on the
+`notification_outbox` row, and retries failures in memory (2 s, 10 s, 45 s, jittered, then `failed`).
+A circuit breaker pauses sending after three failed requests in a row. If the queue is full or the
+process restarts, a recovery sweep sends what is still pending: once about 30 s after startup, and
+again only after a failure. Rows older than 5 minutes are marked expired instead of sent (the browser
+reloads on its own). There is no timer polling the database, so a serverless database can sleep.
+Old finished outbox rows are deleted daily. The settings are under `zukx.realtime.*` in
+`application.properties`.
+
+The earlier Go worker (`notification-worker`, `worker` Compose profile and `scripts/worker-role.sql`)
+is no longer needed.
+
+To try it against the local Realtime from the section below:
+
+```sh
+ZUKX_REALTIME_BROADCASTER=supabase SUPABASE_URL=http://127.0.0.1:54321 \
+  SUPABASE_PUBLISHER_KEY=<SERVICE_ROLE_KEY> ./mvnw quarkus:dev
+```
 
 ### Upload limits and cleanup
 `POST /api/v1/me/assets` allows 20 uploads a minute per account (`zukx.upload.limit.per-minute`, 429
@@ -139,9 +180,9 @@ Put the printed values in these places (names only here):
 | `frontend/.env.local`      | `ZUKX_SUPABASE_JWT_SECRET`             | `JWT_SECRET`             |
 | `frontend/.env.local`      | `NEXT_PUBLIC_SUPABASE_URL`             | `http://127.0.0.1:54321` |
 | `frontend/.env.local`      | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `ANON_KEY`               |
-| `notification-worker/.env` | `SUPABASE_URL`                         | `http://127.0.0.1:54321` |
-| `notification-worker/.env` | `SUPABASE_PUBLISHER_KEY`               | `SERVICE_ROLE_KEY`       |
-| `notification-worker/.env` | `WORKER_BROADCASTER`                   | `supabase`               |
+| shell, when starting the backend | `SUPABASE_URL`                   | `http://127.0.0.1:54321` |
+| shell, when starting the backend | `SUPABASE_PUBLISHER_KEY`         | `SERVICE_ROLE_KEY`       |
+| shell, when starting the backend | `ZUKX_REALTIME_BROADCASTER`      | `supabase`               |
 
 Restart the Next.js dev server afterwards, because `NEXT_PUBLIC_` values are read at start. Stop
 Supabase with `docker compose --profile supabase down` (add `-v` to wipe its data).
