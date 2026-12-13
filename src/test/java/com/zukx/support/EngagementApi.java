@@ -18,6 +18,38 @@ public final class EngagementApi {
             "Bearer " + AuthorPublishingFixtures.serviceAssertion(key, "zukx-backend", subject));
   }
 
+  /** A request from a guest (no account) or a signed-in reader who also carries a visitor id. */
+  public static HttpRequest visit(
+      URI base, String key, UUID account, UUID visitor, String method, String path, String body)
+      throws Exception {
+    return visit(base, key, account, visitor, "", method, path, body);
+  }
+
+  /** As above, with extra signed claims such as the cookie-less fingerprint. */
+  public static HttpRequest visit(
+      URI base,
+      String key,
+      UUID account,
+      UUID visitor,
+      String extraClaims,
+      String method,
+      String path,
+      String body)
+      throws Exception {
+    String token =
+        AuthorPublishingFixtures.serviceAssertion(
+            key,
+            "zukx-backend",
+            account == null ? null : account.toString(),
+            visitor == null ? null : visitor.toString(),
+            extraClaims);
+    return HttpRequest.newBuilder(base.resolve("/api/v1" + path))
+        .header("Authorization", "Bearer " + token)
+        .header("Content-Type", "application/json")
+        .method(method, body == null ? BodyPublishers.noBody() : BodyPublishers.ofString(body))
+        .build();
+  }
+
   public static HttpRequest get(URI base, String key, UUID account, String path) throws Exception {
     return request(base, key, account, path).GET().build();
   }

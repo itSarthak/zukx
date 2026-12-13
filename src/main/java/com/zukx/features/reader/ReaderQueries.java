@@ -88,7 +88,9 @@ public class ReaderQueries {
       }
       try (var query =
           connection.prepareStatement(
-              "SELECT p.id, p.slug, p.first_published_at, l.* "
+              "SELECT p.id, p.slug, p.first_published_at, l.*, "
+                  + "coalesce((SELECT s.unique_views FROM post_stats s WHERE s.post_id = p.id), 0) "
+                  + "AS unique_views "
                   + LIVE
                   + """
             AND p.id = (SELECT post_id FROM post_slug_claims WHERE author_id = ? AND slug = ?)
@@ -118,7 +120,8 @@ public class ReaderQueries {
               row.getInt("reader_theme_code"),
               row.getBoolean("wide"),
               publications.tags(connection, row.getObject("id", UUID.class)),
-              json.readTree(row.getString("blocks")));
+              json.readTree(row.getString("blocks")),
+              row.getLong("unique_views"));
         }
       }
     }
@@ -376,7 +379,8 @@ public class ReaderQueries {
       int readerThemeCode,
       boolean wide,
       List<Tag> tags,
-      JsonNode blocks)
+      JsonNode blocks,
+      long uniqueViews)
       implements Result {}
 
   public record SitemapAuthor(String handle) {}

@@ -23,7 +23,8 @@ public class EngagementRateLimiter {
     COMMENT,
     LIKE,
     BOOKMARK,
-    UPLOAD
+    UPLOAD,
+    READERSHIP
   }
 
   private final Map<String, ArrayDeque<Long>> windows = new ConcurrentHashMap<>();
@@ -32,14 +33,17 @@ public class EngagementRateLimiter {
   private final int likes;
   private final int bookmarks;
   private final int uploads;
+  private final int readership;
 
   @Inject
   public EngagementRateLimiter(
       @ConfigProperty(name = "zukx.engagement.limit.comments", defaultValue = "10") int comments,
       @ConfigProperty(name = "zukx.engagement.limit.likes", defaultValue = "60") int likes,
       @ConfigProperty(name = "zukx.engagement.limit.bookmarks", defaultValue = "60") int bookmarks,
-      @ConfigProperty(name = "zukx.upload.limit.per-minute", defaultValue = "20") int uploads) {
-    this(comments, likes, bookmarks, uploads, System::nanoTime);
+      @ConfigProperty(name = "zukx.upload.limit.per-minute", defaultValue = "20") int uploads,
+      @ConfigProperty(name = "zukx.readership.limit.per-minute", defaultValue = "120")
+          int readership) {
+    this(comments, likes, bookmarks, uploads, readership, System::nanoTime);
   }
 
   /** Test seam: a custom clock in nanoseconds. */
@@ -49,6 +53,12 @@ public class EngagementRateLimiter {
 
   public EngagementRateLimiter(
       int comments, int likes, int bookmarks, int uploads, LongSupplier clock) {
+    this(comments, likes, bookmarks, uploads, 120, clock);
+  }
+
+  public EngagementRateLimiter(
+      int comments, int likes, int bookmarks, int uploads, int readership, LongSupplier clock) {
+    this.readership = readership;
     this.comments = comments;
     this.likes = likes;
     this.bookmarks = bookmarks;
@@ -64,6 +74,7 @@ public class EngagementRateLimiter {
           case LIKE -> likes;
           case BOOKMARK -> bookmarks;
           case UPLOAD -> uploads;
+          case READERSHIP -> readership;
         };
     long now = clock.getAsLong();
     var window = windows.computeIfAbsent(kind + ":" + account, key -> new ArrayDeque<>());
