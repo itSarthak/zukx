@@ -15,13 +15,34 @@ public final class AuthorPublishingFixtures {
 
   public static String serviceAssertion(String key, String audience, String authorId)
       throws GeneralSecurityException {
+    return serviceAssertion(key, audience, authorId, null);
+  }
+
+  /** An assertion that may also carry the signed anonymous visitor id (the {@code vid} claim). */
+  public static String serviceAssertion(
+      String key, String audience, String authorId, String visitorId)
+      throws GeneralSecurityException {
+    return serviceAssertion(key, audience, authorId, visitorId, "");
+  }
+
+  /** {@code extraClaims} is raw JSON members such as {@code "vnew":true,"fp":"..."}, or empty. */
+  public static String serviceAssertion(
+      String key, String audience, String authorId, String visitorId, String extraClaims)
+      throws GeneralSecurityException {
     long now = Instant.now().getEpochSecond();
     String subject = authorId == null ? "" : "\"sub\":\"" + authorId + "\",";
+    String visitor = visitorId == null ? "" : "\"vid\":\"" + visitorId + "\",";
     String claims =
         """
-        {"iss":"zukx-frontend","aud":"%s",%s"iat":%d,"exp":%d}
+        {"iss":"zukx-frontend","aud":"%s",%s%s%s"iat":%d,"exp":%d}
         """
-            .formatted(audience, subject, now, now + 45);
+            .formatted(
+                audience,
+                subject,
+                visitor,
+                extraClaims.isEmpty() ? "" : extraClaims + ",",
+                now,
+                now + 45);
     String payload = encode("{\"alg\":\"HS256\",\"typ\":\"JWT\"}") + "." + encode(claims);
     var mac = Mac.getInstance("HmacSHA256");
     mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));

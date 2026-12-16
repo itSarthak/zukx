@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zukx.support.EngagementApi;
 import com.zukx.support.OwnerApi;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -48,9 +49,32 @@ class PublicationIT {
       var saved =
           request(http, author, post + "/draft", "PUT", 1L, document("Live title", "Author note"));
       assertEquals(200, saved.statusCode());
+      UUID guest = UUID.randomUUID();
+      assertEquals(
+          404,
+          http.send(
+                  EngagementApi.visit(base, key, null, guest, "POST", post + "/view", null),
+                  BodyHandlers.ofString())
+              .statusCode());
       var published =
           request(http, author, post + "/publication", "PUT", 2L, "{\"slug\":\"first-name\"}");
       assertEquals(200, published.statusCode());
+      assertEquals(
+          200,
+          http.send(
+                  EngagementApi.visit(base, key, null, guest, "POST", post + "/view", null),
+                  BodyHandlers.ofString())
+              .statusCode());
+      try (var connection = database.getConnection();
+          var query =
+              connection.prepareStatement(
+                  "SELECT read_seconds FROM publications WHERE post_id = ?")) {
+        query.setObject(1, id);
+        try (var row = query.executeQuery()) {
+          assertTrue(row.next());
+          assertEquals(1, row.getObject(1, Integer.class));
+        }
+      }
       var snapshot = json.readTree(published.body());
       assertEquals("Live title", snapshot.path("title").asText());
       assertEquals("Authored description", snapshot.path("description").asText());

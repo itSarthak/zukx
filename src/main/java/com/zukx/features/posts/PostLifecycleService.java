@@ -1,5 +1,6 @@
 package com.zukx.features.posts;
 
+import com.zukx.features.readership.ReadershipCaches;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -27,6 +28,7 @@ public class PostLifecycleService {
 
   @Inject AgroalDataSource database;
   @Inject PostService posts;
+  @Inject ReadershipCaches readership;
 
   @Transactional(rollbackOn = Exception.class)
   public PostService.Draft apply(UUID author, UUID post, long revision, Action action)
@@ -38,6 +40,8 @@ public class PostLifecycleService {
         throw new WebApplicationException(409);
       }
       int publications = remove(connection, post, "DELETE FROM publications WHERE post_id = ?");
+      // The article stops accepting views and reads as soon as this commits.
+      readership.invalidateGateAfterCommit(post);
       if (action == Action.UNPUBLISH && publications == 0) {
         throw new WebApplicationException(409);
       }

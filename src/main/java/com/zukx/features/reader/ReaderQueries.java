@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zukx.features.publishing.PublicationService;
 import com.zukx.features.publishing.PublicationService.Tag;
+import com.zukx.features.publishing.ReadTime;
 import com.zukx.shared.http.CursorCodec;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -88,7 +89,9 @@ public class ReaderQueries {
       }
       try (var query =
           connection.prepareStatement(
-              "SELECT p.id, p.slug, p.first_published_at, l.* "
+              "SELECT p.id, p.slug, p.first_published_at, l.*, "
+                  + "coalesce((SELECT s.unique_views FROM post_stats s WHERE s.post_id = p.id), 0) "
+                  + "AS unique_views "
                   + LIVE
                   + """
             AND p.id = (SELECT post_id FROM post_slug_claims WHERE author_id = ? AND slug = ?)
@@ -104,6 +107,9 @@ public class ReaderQueries {
             return new Notice("moved", handle);
           }
           String canonical = row.getString("canonical_url_override");
+          var blocks = json.readTree(row.getString("blocks"));
+          Integer stored = row.getObject("read_seconds", Integer.class);
+          int readSeconds = stored == null ? ReadTime.seconds(blocks) : stored;
           return new Article(
               "public",
               row.getObject("id", UUID.class),
@@ -118,7 +124,10 @@ public class ReaderQueries {
               row.getInt("reader_theme_code"),
               row.getBoolean("wide"),
               publications.tags(connection, row.getObject("id", UUID.class)),
-              json.readTree(row.getString("blocks")));
+              blocks,
+              row.getLong("unique_views"),
+              readSeconds,
+              ReadTime.threshold(readSeconds));
         }
       }
     }
@@ -376,7 +385,10 @@ public class ReaderQueries {
       int readerThemeCode,
       boolean wide,
       List<Tag> tags,
-      JsonNode blocks)
+      JsonNode blocks,
+      long uniqueViews,
+      int readSeconds,
+      int readThresholdSeconds)
       implements Result {}
 
   public record SitemapAuthor(String handle) {}

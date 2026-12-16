@@ -39,6 +39,10 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
   private static final String OWNER = "/api/v1/me";
   private static final String INTERNAL = "/api/v1/internal";
   private static final String POSTS = "/api/v1/posts";
+
+  /** Routing-context key holding the signed anonymous visitor id (the {@code vid} claim). */
+  public static final String VISITOR = "zukx.visitor";
+
   private static final String ISSUER = "zukx-frontend";
   private static final String AUDIENCE = "zukx-backend";
   private static final long MAX_ASSERTION_AGE = 60;
@@ -85,7 +89,20 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
     boolean validSubject = UUID.matcher(authorId).matches();
     boolean anonymousRead =
         engagement && claims != null && !claims.has("sub") && "GET".equals(request.getMethod());
-    if (claims == null || ((owner || engagement) && !validSubject && !anonymousRead)) {
+    String visitor = claims == null ? "" : claims.path("vid").asText("");
+    boolean validVisitor = UUID.matcher(visitor).matches();
+    boolean anonymousVisit =
+        engagement
+            && claims != null
+            && !claims.has("sub")
+            && "POST".equals(request.getMethod())
+            && ((path.endsWith("/view") && validVisitor)
+                || (path.endsWith("/read") && (validVisitor || !claims.has("vid"))));
+    if (validVisitor) {
+      context.put(VISITOR, visitor);
+    }
+    if (claims == null
+        || ((owner || engagement) && !validSubject && !anonymousRead && !anonymousVisit)) {
       request.abortWith(ApiErrorMapper.response(401, context));
       return;
     }
@@ -164,6 +181,12 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
       return "google_auth";
     }
     if (isInside(path, POSTS)) {
+      if (path.endsWith("/view") || path.endsWith("/read")) {
+        return "readership_write";
+      }
+      if (path.endsWith("/readership")) {
+        return "readership_read";
+      }
       return path.contains("/comments")
           ? "engagement_comments"
           : path.endsWith("/like") ? "engagement_like" : "engagement_read";
