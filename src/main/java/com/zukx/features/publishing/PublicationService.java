@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zukx.features.drafts.DraftService;
 import com.zukx.features.posts.PostService;
 import com.zukx.features.posts.PostService.Draft;
+import com.zukx.features.readership.ReadershipCaches;
 import com.zukx.shared.http.ApiErrorMapper;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,6 +31,7 @@ public class PublicationService {
   @Inject ObjectMapper json;
   @Inject PostService posts;
   @Inject SlugClaimService slugs;
+  @Inject ReadershipCaches readership;
 
   @ConfigProperty(name = "zukx.public.origin")
   String publicOrigin;
@@ -100,6 +102,7 @@ public class PublicationService {
       saveSnapshot(connection, author, post, revision, projection);
       saveTags(connection, post, projection.tagLabels());
       saveAssets(connection, author, post, projection.blocks());
+      readership.invalidateGateAfterCommit(post);
       return read(connection, author, post);
     }
   }
@@ -155,13 +158,14 @@ public class PublicationService {
         connection.prepareStatement(
             """
         INSERT INTO publications (post_id, author_id, source_revision, title, description, blocks,
-            summary, cover_asset_id, canonical_url_override, reader_theme_code, wide, content_format_version)
-        VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?)
+            summary, cover_asset_id, canonical_url_override, reader_theme_code, wide, content_format_version, read_seconds)
+        VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (post_id) DO UPDATE SET source_revision = excluded.source_revision,
             title = excluded.title, description = excluded.description, blocks = excluded.blocks,
             summary = excluded.summary, cover_asset_id = excluded.cover_asset_id,
             canonical_url_override = excluded.canonical_url_override, reader_theme_code = excluded.reader_theme_code,
-            wide = excluded.wide, content_format_version = excluded.content_format_version, published_at = now()
+            wide = excluded.wide, content_format_version = excluded.content_format_version,
+            read_seconds = excluded.read_seconds, published_at = now()
         """)) {
       write.setObject(1, post);
       write.setObject(2, author);
@@ -175,6 +179,7 @@ public class PublicationService {
       write.setInt(10, projection.readerThemeCode());
       write.setBoolean(11, projection.wide());
       write.setInt(12, projection.contentFormatVersion());
+      write.setInt(13, ReadTime.seconds(projection.blocks()));
       write.executeUpdate();
     }
   }

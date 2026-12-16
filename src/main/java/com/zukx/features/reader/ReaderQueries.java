@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zukx.features.publishing.PublicationService;
 import com.zukx.features.publishing.PublicationService.Tag;
+import com.zukx.features.publishing.ReadTime;
 import com.zukx.shared.http.CursorCodec;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -106,6 +107,9 @@ public class ReaderQueries {
             return new Notice("moved", handle);
           }
           String canonical = row.getString("canonical_url_override");
+          var blocks = json.readTree(row.getString("blocks"));
+          Integer stored = row.getObject("read_seconds", Integer.class);
+          int readSeconds = stored == null ? ReadTime.seconds(blocks) : stored;
           return new Article(
               "public",
               row.getObject("id", UUID.class),
@@ -120,8 +124,10 @@ public class ReaderQueries {
               row.getInt("reader_theme_code"),
               row.getBoolean("wide"),
               publications.tags(connection, row.getObject("id", UUID.class)),
-              json.readTree(row.getString("blocks")),
-              row.getLong("unique_views"));
+              blocks,
+              row.getLong("unique_views"),
+              readSeconds,
+              ReadTime.threshold(readSeconds));
         }
       }
     }
@@ -380,7 +386,9 @@ public class ReaderQueries {
       boolean wide,
       List<Tag> tags,
       JsonNode blocks,
-      long uniqueViews)
+      long uniqueViews,
+      int readSeconds,
+      int readThresholdSeconds)
       implements Result {}
 
   public record SitemapAuthor(String handle) {}
