@@ -3,6 +3,7 @@ package com.zukx.features.profile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.zukx.features.onboarding.OnboardingService;
 import com.zukx.features.onboarding.OnboardingService.Profile;
+import com.zukx.features.readership.ReadershipCaches;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class ProfileService {
   @Inject AgroalDataSource database;
   @Inject OnboardingService onboarding;
+  @Inject ReadershipCaches readership;
 
   @Transactional(rollbackOn = SQLException.class)
   public Profile update(UUID author, JsonNode request) throws SQLException {
@@ -82,6 +84,8 @@ public class ProfileService {
         throw new WebApplicationException(404);
       }
     }
+    // Every article by this author changes whether it may be viewed or read.
+    readership.invalidateAllGatesAfterCommit();
     return onboarding.profile(author);
   }
 

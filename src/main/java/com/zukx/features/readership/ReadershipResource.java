@@ -19,7 +19,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import java.sql.SQLException;
-import java.util.Optional;
 import java.util.UUID;
 
 @Path("/api/v1/posts/{postId}")
@@ -28,56 +27,40 @@ public class ReadershipResource {
   @Inject ReadershipService readership;
   @Inject RoutingContext context;
 
-  /** Records that this visitor opened the article. Repeat visits never add a unique view. */
   @POST
   @Path("/view")
-  public Response view(@Context SecurityContext security, @PathParam("postId") UUID post)
-      throws SQLException {
-    readership.view(visitor(security), post);
-    return Response.noContent().build();
+  public ReadershipService.View view(
+      @Context SecurityContext security, @PathParam("postId") UUID post) throws SQLException {
+    return readership.view(visitor(security), post);
   }
 
-  /**
-   * Adds reading progress: the deepest scroll so far and the seconds the tab was in focus. The
-   * answer says whether the article now counts as read, so the page can stop reporting.
-   */
   @POST
-  @Path("/read-progress")
+  @Path("/read")
   @Consumes(MediaType.APPLICATION_JSON)
-  public ProgressResult progress(
-      @Context SecurityContext security, @PathParam("postId") UUID post, Progress body)
+  public Response read(
+      @Context SecurityContext security, @PathParam("postId") UUID post, Claim body)
       throws SQLException {
     if (body == null) {
       throw new WebApplicationException(400);
     }
-    boolean read =
-        readership.progress(visitor(security), post, body.scrollPercent(), body.activeSeconds());
-    return new ProgressResult(read);
+    var result =
+        readership.read(
+            visitor(security), post, body.scrollPercent(), body.activeSeconds(), body.start());
+    return Response.status(result.read() ? 200 : 422).entity(result).build();
   }
 
-  /** Unique views for everyone; reads only when the caller is the article's author. */
   @GET
   @Path("/readership")
   public Readership counts(@Context SecurityContext security, @PathParam("postId") UUID post)
       throws SQLException {
-    return readership.readership(viewer(security), post);
+    return readership.readership(viewer(security).orElse(null), post);
   }
 
-  public record Progress(int scrollPercent, int activeSeconds) {}
-
-  public record ProgressResult(boolean read) {}
+  public record Claim(int scrollPercent, int activeSeconds, String start) {}
 
   private Visitor visitor(SecurityContext security) {
-    Optional<UUID> account = viewer(security);
-    Optional<UUID> anonymous =
-        Optional.ofNullable(context.<String>get(ServiceIdentityFilter.VISITOR))
-            .map(UUID::fromString);
-    if (account.isEmpty() && anonymous.isEmpty()) {
-      throw new WebApplicationException(401);
-    }
-    boolean fresh = "true".equals(context.<String>get(ServiceIdentityFilter.VISITOR_FRESH));
-    Optional<String> fingerprint =
-        Optional.ofNullable(context.<String>get(ServiceIdentityFilter.VISITOR_FINGERPRINT));
-    return new Visitor(account, anonymous, fresh, fingerprint);
+    String anonymous = context.get(ServiceIdentityFilter.VISITOR);
+    return new Visitor(
+        viewer(security).orElse(null), anonymous == null ? null : UUID.fromString(anonymous));
   }
 }

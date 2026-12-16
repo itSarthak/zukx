@@ -1,252 +1,154 @@
 package com.zukx.features.readership;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.zukx.features.engagement.api.EngagementErrors;
-import com.zukx.features.engagement.service.EngagementRateLimiter;
-import com.zukx.features.engagement.service.EngagementRateLimiter.Kind;
+import com.zukx.features.publishing.ReadTime;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.WebApplicationException;
+import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Optional;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
-import org.jboss.logging.Logger;
 
-/**
- * Unique views and reads.
- *
- * <p>A view is a lifetime-unique visitor per post. A read needs both scroll depth and active time
- * proportional to the article's length, and flips once, never back.
- *
- * <p>Views are written to the database as they happen, which is the moment the article page has
- * already woken it anyway. Reading progress is held in memory and written in batches (see {@link
- * ReadershipBuffer}). Questions that repeat for the same article, such as "is it live?", are
- * answered from short-lived caches (see {@link ReadershipCaches}).
- */
 @ApplicationScoped
 public class ReadershipService {
-  private static final Logger LOG = Logger.getLogger(ReadershipService.class);
-
-  static final int READ_SCROLL_PERCENT = 75;
-  static final double WORDS_PER_MINUTE = 220;
-  static final double READ_TIME_SHARE = 0.5;
-
-  /**
-   * Largest active-time increment one ping may carry. The page pings every 30 seconds, plus once
-   * more when the reader leaves, so this leaves room for a late or slow request.
-   */
-  public static final int MAX_PING_SECONDS = 60;
-
-  /** A visitor's first ping has nothing to be measured against, so it is capped lower. */
-  static final int FIRST_PING_SECONDS = 15;
-
   @Inject AgroalDataSource database;
-  @Inject EngagementRateLimiter limiter;
   @Inject ReadershipQueries queries;
   @Inject ReadershipCaches caches;
-  @Inject ReadershipBuffer buffer;
+  @Inject ReadStartToken tokens;
 
-  /** Who is visiting: a signed-in account, an anonymous cookie id, or both (just signed in). */
-  public record Visitor(
-      Optional<UUID> account,
-      Optional<UUID> anonymous,
-      boolean freshAnonymous,
-      Optional<String> fingerprint) {
-    public Visitor {
-      if (account.isEmpty() && anonymous.isEmpty()) {
-        throw new IllegalArgumentException("A visitor needs an account or an anonymous id");
-      }
-    }
-
-    public Visitor(Optional<UUID> account, Optional<UUID> anonymous) {
-      this(account, anonymous, false, Optional.empty());
-    }
-
+  public record Visitor(UUID account, UUID anonymous) {
     String id() {
-      return account.map(id -> "u_" + id).orElseGet(() -> "a_" + anonymous.orElseThrow());
+      return account != null ? "u_" + account : guestId();
     }
 
-    String type() {
-      return account.isPresent() ? "user" : "anon";
+    String guestId() {
+      return anonymous == null ? null : "a_" + anonymous;
     }
 
-    UUID rateKey() {
-      return account.orElseGet(() -> anonymous.orElseThrow());
+    /**
+     * A signed-in reader may claim with any token for the article: they could get one by viewing
+     * it, the read is credited to the account, and the time check still runs from the token. This
+     * keeps a guest token issued before sign-in usable after the guest cookie is gone.
+     */
+    boolean accepts(String visitor) {
+      return account != null || visitor.equals(guestId()) || anonymous == null;
     }
   }
 
-  public record Readership(long uniqueViews, Long reads) {}
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record View(boolean track, String start) {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Read(boolean read, String reason) {
+    static Read rejected(String reason) {
+      return new Read(false, reason);
+    }
+  }
+
+  public record Readership(long uniqueViews, long reads) {}
 
   @Transactional(rollbackOn = Exception.class)
-  public void view(Visitor visitor, UUID post) throws SQLException {
-    limiter.check(visitor.rateKey(), Kind.READERSHIP);
-    UUID author = liveAuthor(post);
-    visitor = resolve(visitor);
-    // Authors opening their own article are not readers.
-    if (visitor.account().filter(author::equals).isPresent()) {
-      return;
+  public View view(Visitor visitor, UUID post) throws SQLException {
+    if (visitor.id() == null) {
+      throw new WebApplicationException(401);
     }
     try (var connection = database.getConnection()) {
-      if (visitor.account().isPresent() && visitor.anonymous().isPresent()) {
-        // A guest just signed in. Anything of theirs still buffered goes to the database first,
-        // so the merge sees it and a late write cannot bring the guest id back.
-        buffer.flushNowInside(connection);
-        queries.mergeAnonymous(
-            connection, "a_" + visitor.anonymous().get(), "u_" + visitor.account().get());
-      } else {
-        // The database is awake for this write; let buffered progress ride along if it is due.
-        buffer.flushIfDue(connection);
+      var gate = liveGate(post, id -> queries.gate(connection, id));
+      mergeOrLock(connection, visitor);
+      if (gate.author().equals(visitor.account())) {
+        return new View(false, null);
       }
-      if (queries.recordView(connection, post, visitor.id(), visitor.type())) {
-        caches.bumpViews(post);
+      String id = visitor.id();
+      if (queries.recordView(connection, post, id, type(id))) {
+        caches.invalidateCountsAfterCommit(List.of(post));
       }
-      buffer.viewed(post, visitor.id(), visitor.type());
+      return new View(true, tokens.issue(post, id, Instant.now().getEpochSecond()));
     }
   }
 
-  /**
-   * Adds reading progress. Touches only memory in the usual case. The answer says whether the
-   * article now counts as read for this visitor, so the page can stop reporting.
-   */
-  public boolean progress(Visitor visitor, UUID post, int scrollPercent, int activeSeconds)
+  @Transactional(rollbackOn = Exception.class)
+  public Read read(Visitor visitor, UUID post, int scroll, int seconds, String token)
       throws SQLException {
-    if (scrollPercent < 0 || scrollPercent > 100) {
-      throw EngagementErrors.invalid("scrollPercent", "Use a value from 0 to 100.");
+    var start = tokens.verify(token);
+    if (start == null || !post.equals(start.post()) || !visitor.accepts(start.visitor())) {
+      return Read.rejected("token");
     }
-    if (activeSeconds < 0 || activeSeconds > MAX_PING_SECONDS) {
-      throw EngagementErrors.invalid(
-          "activeSeconds", "Use a value from 0 to " + MAX_PING_SECONDS + ".");
+    long elapsed = Instant.now().getEpochSecond() - start.issuedAt();
+    if (elapsed >= ReadStartToken.LIFETIME_SECONDS) {
+      return Read.rejected("expired");
     }
-    limiter.check(visitor.rateKey(), Kind.READERSHIP);
-    UUID author = liveAuthor(post);
-    visitor = resolve(visitor);
-    if (visitor.account().filter(author::equals).isPresent()) {
-      return false;
+    if (scroll < 75 || scroll > 100) {
+      return Read.rejected("scroll");
     }
-    if (visitor.account().isPresent() && visitor.anonymous().isPresent()) {
-      // Rare: a guest signed in and the first thing the page sent was progress, not a view.
-      buffer.flushNow();
-      mergeInOwnTransaction(visitor);
+    if (seconds < 10 || seconds > elapsed + 5) {
+      return Read.rejected("time");
     }
-    var seen = buffer.record(post, visitor.id(), visitor.type(), scrollPercent, activeSeconds);
-    if (seen.needsViewNow()) {
-      writeViewNow(post, visitor);
-    }
-    if (seen.read()) {
-      return true;
-    }
-    if (!seen.tracked() || seen.scroll() < READ_SCROLL_PERCENT) {
-      return false;
-    }
-    double expectedSeconds =
-        caches.words.get(post, this::wordsFromDatabase, ReadershipCaches::wordsLifetime)
-            / WORDS_PER_MINUTE
-            * 60;
-    if (seen.seconds() < expectedSeconds * READ_TIME_SHARE) {
-      return false;
-    }
-    // Counts as read for this page session. The database flips it, for good, at the next flush.
-    buffer.markRead(post, visitor.id());
-    caches.bumpReads(post);
-    return true;
-  }
 
-  /** Views for everyone; reads only for the article's author. */
-  public Readership readership(Optional<UUID> viewer, UUID post) throws SQLException {
-    UUID author = liveAuthor(post);
-    var counts =
-        caches.counts.get(post, this::countsFromDatabase, ReadershipCaches::countsLifetime);
-    boolean isAuthor = viewer.filter(author::equals).isPresent();
-    return new Readership(counts.views(), isAuthor ? counts.reads() : null);
-  }
-
-  // --- helpers ---
-
-  /** The author of a live, public article, from the cache when possible; 404 otherwise. */
-  private UUID liveAuthor(UUID post) throws SQLException {
-    var gate = caches.gates.get(post, this::gateFromDatabase, ReadershipCaches::gateLifetime);
-    if (gate.author() == null) {
-      throw EngagementErrors.notFound();
-    }
-    return gate.author();
-  }
-
-  /**
-   * A guest whose request arrived without our cookie is either brand new or a browser that does not
-   * keep cookies. Their requests are counted under the first anonymous id seen today for the same
-   * fingerprint, so a cookie-less reader is one visitor, not a new one per request. Anyone who does
-   * keep the cookie is counted under it from their next request on.
-   */
-  private Visitor resolve(Visitor visitor) throws SQLException {
-    if (visitor.account().isPresent()
-        || !visitor.freshAnonymous()
-        || visitor.fingerprint().isEmpty()) {
-      return visitor;
-    }
-    UUID candidate = visitor.anonymous().get();
-    UUID counted =
-        caches.aliases.get(
-            visitor.fingerprint().get(),
-            fingerprint -> aliasFromDatabase(fingerprint, candidate),
-            ReadershipCaches::aliasLifetime);
-    if (!counted.equals(candidate)) {
-      limiter.check(counted, Kind.READERSHIP);
-    }
-    return new Visitor(Optional.empty(), Optional.of(counted));
-  }
-
-  /**
-   * A visitor whose page skipped the view request (for example after a reload with a fresh cookie)
-   * still counts as a view. Written on their first ping, while the database is awake from the page
-   * load. If it fails, the buffer still holds it and the next flush writes it.
-   */
-  private void writeViewNow(UUID post, Visitor visitor) {
     try (var connection = database.getConnection()) {
-      if (queries.ensureView(connection, post, visitor.id(), visitor.type())) {
-        caches.bumpViews(post);
+      var gate = liveGate(post, id -> queries.gate(connection, id));
+      String id = visitor.account() == null ? start.visitor() : visitor.id();
+      if (id.equals("u_" + gate.author())) {
+        return Read.rejected("token");
       }
-      buffer.viewed(post, visitor.id(), visitor.type());
-    } catch (SQLException failure) {
-      LOG.warn(
-          "Could not record a view on the first ping; it will be written with the batch", failure);
-    }
-  }
-
-  private void mergeInOwnTransaction(Visitor visitor) throws SQLException {
-    try (var connection = database.getConnection()) {
-      connection.setAutoCommit(false);
-      try {
-        queries.mergeAnonymous(
-            connection, "a_" + visitor.anonymous().get(), "u_" + visitor.account().get());
-        connection.commit();
-      } catch (SQLException | RuntimeException failure) {
-        connection.rollback();
-        throw failure;
+      if (seconds < ReadTime.threshold(gate.readSeconds())) {
+        return Read.rejected("time");
       }
+      var credited =
+          visitor.account() == null && id.startsWith("u_")
+              ? new Visitor(UUID.fromString(id.substring(2)), null)
+              : visitor;
+      mergeOrLock(connection, credited);
+      if (queries.recordRead(connection, post, id, type(id), scroll, seconds)) {
+        caches.invalidateCountsAfterCommit(List.of(post));
+      }
+      return new Read(true, null);
     }
   }
 
-  private ReadershipCaches.Gate gateFromDatabase(UUID post) throws SQLException {
+  public Readership readership(UUID viewer, UUID post) throws SQLException {
+    if (viewer == null || !viewer.equals(liveGate(post, this::loadGate).author())) {
+      throw new WebApplicationException(403);
+    }
+    var counts = caches.counts.get(post, this::loadCounts, ReadershipCaches::countsLifetime);
+    return new Readership(counts.views(), counts.reads());
+  }
+
+  private ReadershipCaches.Gate loadGate(UUID post) throws SQLException {
     try (var connection = database.getConnection()) {
-      return new ReadershipCaches.Gate(queries.engageableAuthor(connection, post));
+      return queries.gate(connection, post);
     }
   }
 
-  private ReadershipCaches.Counts countsFromDatabase(UUID post) throws SQLException {
+  private ReadershipCaches.Counts loadCounts(UUID post) throws SQLException {
     try (var connection = database.getConnection()) {
       return queries.counts(connection, post);
     }
   }
 
-  private UUID aliasFromDatabase(String fingerprint, UUID candidate) throws SQLException {
-    try (var connection = database.getConnection()) {
-      return queries.aliasFor(connection, fingerprint, candidate);
+  private ReadershipCaches.Gate liveGate(
+      UUID post, TtlCache.Loader<UUID, ReadershipCaches.Gate> load) throws SQLException {
+    var gate = caches.gates.get(post, load, ReadershipCaches::gateLifetime);
+    if (gate.author() == null) {
+      throw EngagementErrors.notFound();
+    }
+    return gate;
+  }
+
+  private void mergeOrLock(Connection connection, Visitor visitor) throws SQLException {
+    if (visitor.account() != null && visitor.anonymous() != null) {
+      caches.invalidateCountsAfterCommit(
+          queries.mergeAnonymous(connection, visitor.anonymous(), visitor.account()));
+    } else if (visitor.account() != null) {
+      queries.lockAccount(connection, visitor.account());
     }
   }
 
-  private int wordsFromDatabase(UUID post) throws SQLException {
-    try (var connection = database.getConnection()) {
-      return queries.wordCount(connection, post);
-    }
+  private static String type(String visitor) {
+    return visitor.startsWith("u_") ? "user" : "anon";
   }
 }

@@ -43,18 +43,11 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
   /** Routing-context key holding the signed anonymous visitor id (the {@code vid} claim). */
   public static final String VISITOR = "zukx.visitor";
 
-  /** Set to "true" when the BFF minted the visitor id because the browser sent no cookie. */
-  public static final String VISITOR_FRESH = "zukx.visitor.fresh";
-
-  /** Keyed hash of the day, IP and User-Agent, signed by the BFF; never the IP itself. */
-  public static final String VISITOR_FINGERPRINT = "zukx.visitor.fingerprint";
-
   private static final String ISSUER = "zukx-frontend";
   private static final String AUDIENCE = "zukx-backend";
   private static final long MAX_ASSERTION_AGE = 60;
   private static final Pattern TOKEN =
       Pattern.compile("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
-  private static final Pattern FINGERPRINT = Pattern.compile("[0-9a-f]{64}");
   private static final Pattern UUID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
   private final SecretKeySpec signingKey;
   private final ObjectReader json;
@@ -96,25 +89,17 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
     boolean validSubject = UUID.matcher(authorId).matches();
     boolean anonymousRead =
         engagement && claims != null && !claims.has("sub") && "GET".equals(request.getMethod());
-    // A guest may record a view or reading progress when the BFF signed a visitor id for them.
     String visitor = claims == null ? "" : claims.path("vid").asText("");
     boolean validVisitor = UUID.matcher(visitor).matches();
     boolean anonymousVisit =
         engagement
             && claims != null
             && !claims.has("sub")
-            && validVisitor
             && "POST".equals(request.getMethod())
-            && (path.endsWith("/view") || path.endsWith("/read-progress"));
+            && ((path.endsWith("/view") && validVisitor)
+                || (path.endsWith("/read") && (validVisitor || !claims.has("vid"))));
     if (validVisitor) {
       context.put(VISITOR, visitor);
-      if (claims.path("vnew").asBoolean(false)) {
-        context.put(VISITOR_FRESH, "true");
-      }
-      String fingerprint = claims.path("fp").asText("");
-      if (FINGERPRINT.matcher(fingerprint).matches()) {
-        context.put(VISITOR_FINGERPRINT, fingerprint);
-      }
     }
     if (claims == null
         || ((owner || engagement) && !validSubject && !anonymousRead && !anonymousVisit)) {
@@ -196,7 +181,7 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
       return "google_auth";
     }
     if (isInside(path, POSTS)) {
-      if (path.endsWith("/view") || path.endsWith("/read-progress")) {
+      if (path.endsWith("/view") || path.endsWith("/read")) {
         return "readership_write";
       }
       if (path.endsWith("/readership")) {
