@@ -27,6 +27,22 @@ class TtlCacheTest {
   }
 
   @Test
+  void aValueLoadedAcrossAnInvalidationIsServedButNotKept() throws Exception {
+    assertEquals(
+        1,
+        cache.get(
+            "a",
+            k -> {
+              cache.removeAll(List.of("a"));
+              return loads.incrementAndGet();
+            },
+            v -> 60 * SECOND));
+    assertNull(cache.peek("a"));
+    assertEquals(2, cache.get("a", k -> loads.incrementAndGet(), v -> 60 * SECOND));
+    assertEquals(2, cache.peek("a"));
+  }
+
+  @Test
   void asksAgainOnceExpired() throws Exception {
     cache.get("a", k -> loads.incrementAndGet(), v -> 60 * SECOND);
     now.addAndGet(59 * SECOND);
@@ -36,13 +52,14 @@ class TtlCacheTest {
   }
 
   @Test
-  void eachValueChoosesItsOwnLifetime() throws Exception {
-    // A "no" answer is kept briefly, a "yes" for longer.
-    cache.get("no", k -> 0, v -> v == 0 ? 10 * SECOND : 60 * SECOND);
-    cache.get("yes", k -> 1, v -> v == 0 ? 10 * SECOND : 60 * SECOND);
-    now.addAndGet(11 * SECOND);
-    assertNull(cache.peek("no"));
-    assertEquals(1, cache.peek("yes"));
+  void aMissingGateStaysCachedForOneMinute() throws Exception {
+    var gates = new TtlCache<String, ReadershipCaches.Gate>(3, now::get);
+    var missing = new ReadershipCaches.Gate(null, 0);
+    gates.get("post", key -> missing, ReadershipCaches::gateLifetime);
+    now.addAndGet(59 * SECOND);
+    assertEquals(missing, gates.peek("post"));
+    now.addAndGet(SECOND);
+    assertNull(gates.peek("post"));
   }
 
   @Test

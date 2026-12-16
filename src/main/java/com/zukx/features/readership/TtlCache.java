@@ -3,6 +3,7 @@ package com.zukx.features.readership;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 
@@ -29,6 +30,10 @@ final class TtlCache<K, V> {
   private record Entry<V>(V value, long expiresAt) {}
 
   private final ConcurrentHashMap<K, Entry<V>> entries = new ConcurrentHashMap<>();
+
+  /** Bumped by every invalidation, so a load that started before one is not stored after it. */
+  private final AtomicLong generation = new AtomicLong();
+
   private final int maxEntries;
   private final LongSupplier clock;
 
@@ -43,11 +48,18 @@ final class TtlCache<K, V> {
     if (known != null && now - known.expiresAt() < 0) {
       return known.value();
     }
+    long before = generation.get();
     V loaded = loader.load(key);
     if (entries.size() >= maxEntries) {
       entries.clear();
     }
-    entries.put(key, new Entry<>(loaded, now + lifetime.nanos(loaded)));
+    var entry = new Entry<>(loaded, now + lifetime.nanos(loaded));
+    entries.put(key, entry);
+    if (generation.get() != before) {
+      // An invalidation ran while this value was loading, so it may already be out of date.
+      // Serve it to this caller only; removing this exact entry leaves a newer fill alone.
+      entries.remove(key, entry);
+    }
     return loaded;
   }
 
@@ -63,10 +75,12 @@ final class TtlCache<K, V> {
   }
 
   void removeAll(Collection<K> keys) {
+    generation.incrementAndGet();
     keys.forEach(entries::remove);
   }
 
   void clear() {
+    generation.incrementAndGet();
     entries.clear();
   }
 
