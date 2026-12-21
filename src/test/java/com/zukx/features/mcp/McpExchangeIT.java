@@ -40,7 +40,7 @@ class McpExchangeIT {
     var initialized = client.connect();
     assertEquals(McpClient.STATEFUL_VERSION, initialized.path("protocolVersion").asText());
     assertTrue(initialized.path("capabilities").has("tools"));
-    assertEquals(15, client.request("tools/list", "{}").path("result").path("tools").size());
+    assertEquals(16, client.request("tools/list", "{}").path("result").path("tools").size());
     assertTrue(client.ok("get_profile", "{}").path("setupComplete").asBoolean());
 
     var end =
@@ -70,7 +70,7 @@ class McpExchangeIT {
             .contains(McpClient.STATELESS_VERSION));
 
     var listed = client.stateless("tools/list", null, "{}");
-    assertEquals(14, client.message(listed).path("result").path("tools").size(), listed.body());
+    assertEquals(16, client.message(listed).path("result").path("tools").size(), listed.body());
 
     var called =
         client.stateless(

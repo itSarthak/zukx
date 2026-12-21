@@ -39,7 +39,7 @@ public class McpWriteTools {
           + " author turned scripts on turns them off";
   private static final String HEIGHT = "html-embed only: height in pixels, 80 to 1200";
   private static final String ASSET =
-      "image only: the id of an image the author already uploaded; empty removes the image";
+      "image only: an assetId from create_image_upload or add_image_from_url; empty removes the image";
   private static final String ALT =
       "image only: what the image shows; required with an image unless decorative";
   private static final String DECORATIVE = "image only: true if the image is only decoration";
@@ -296,7 +296,8 @@ public class McpWriteTools {
       @ToolArg(description = "The article's width", required = false) Width width,
       @ToolArg(
               name = "cover_asset_id",
-              description = "The id of an uploaded image to use as the cover",
+              description =
+                  "An assetId from create_image_upload or add_image_from_url to use as the cover",
               required = false)
           String coverAssetId) {
     var settings =

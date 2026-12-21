@@ -138,6 +138,12 @@ public class McpDraftEditor {
     }
   }
 
+  /** Fails as {@link #insert} would for this post, revision and place, without changing it. */
+  void requireInsertable(UUID author, UUID post, long revision, Place place)
+      throws SQLException, IOException {
+    check(place, open(author, post, revision));
+  }
+
   /** Inserts the blocks, which already have ids, in order at one place. */
   Written insert(UUID author, UUID post, long revision, Place place, List<ObjectNode> blocks)
       throws SQLException, IOException {
