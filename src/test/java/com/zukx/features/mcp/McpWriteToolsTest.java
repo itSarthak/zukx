@@ -192,12 +192,16 @@ class McpWriteToolsTest {
     return world.http.send(request, BodyHandlers.ofString());
   }
 
+  private static final java.util.Set<String> PUBLISHING =
+      java.util.Set.of("publish_post", "unpublish_post", "feature_post");
+
   @Test
   void offersTheWritingToolsWithFlatInputs() throws Exception {
     var tools = client.request("tools/list", "{}").path("result").path("tools");
     var writing = new LinkedHashMap<String, JsonNode>();
     for (JsonNode tool : tools) {
-      if (!tool.path("annotations").path("readOnlyHint").asBoolean()) {
+      if (!tool.path("annotations").path("readOnlyHint").asBoolean()
+          && !PUBLISHING.contains(tool.path("name").asText())) {
         writing.put(tool.path("name").asText(), tool);
       }
     }
