@@ -5,16 +5,15 @@ import com.zukx.features.mcp.auth.Scope;
 import com.zukx.features.onboarding.OnboardingService;
 import com.zukx.features.posts.PostService;
 import com.zukx.features.publishing.PublicationService;
+import com.zukx.features.publishing.PublishedStates;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.Tool.Annotations;
 import io.quarkiverse.mcp.server.ToolArg;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
-import java.io.IOException;
 import java.net.URI;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -31,6 +30,7 @@ public class McpReadTools {
   @Inject OnboardingService onboarding;
   @Inject PostService posts;
   @Inject PublicationService publications;
+  @Inject PublishedStates publishedStates;
 
   @ConfigProperty(name = "zukx.public.origin")
   String publicOrigin;
@@ -95,11 +95,17 @@ public class McpReadTools {
         caller -> {
           calls.requireSetup(caller.account());
           var page = page(caller.account(), cursor);
-          var items = new ArrayList<PostItem>();
-          for (var summary : page.posts()) {
-            items.add(item(caller.account(), summary));
-          }
-          return new PostList(items, page.cursor());
+          // Only a published post has a live version to compare with and an address to show.
+          var live =
+              publishedStates.of(
+                  caller.account(),
+                  page.posts().stream()
+                      .filter(summary -> "published".equals(summary.status()))
+                      .map(PostService.Summary::id)
+                      .toList());
+          return new PostList(
+              page.posts().stream().map(summary -> item(summary, live.get(summary.id()))).toList(),
+              page.cursor());
         });
   }
 
@@ -149,27 +155,15 @@ public class McpReadTools {
     }
   }
 
-  private PostItem item(UUID author, PostService.Summary summary) throws SQLException, IOException {
-    String slug = null;
-    String url = null;
-    boolean unpublishedChanges = false;
-    // Only a published post has a live version to compare with and an address to show.
-    if ("published".equals(summary.status())) {
-      var detail = publications.postDetail(author, summary.id());
-      if (detail.publication() != null) {
-        slug = detail.publication().slug();
-        url = detail.publication().publicUrl();
-        unpublishedChanges = detail.pendingReaderChanges();
-      }
-    }
+  private static PostItem item(PostService.Summary summary, PublishedStates.State live) {
     return new PostItem(
         summary.id(),
         summary.title(),
         summary.status(),
         summary.revision(),
-        unpublishedChanges,
-        slug,
-        url,
+        live != null && live.pendingReaderChanges(),
+        live == null ? null : live.slug(),
+        live == null ? null : live.publicUrl(),
         summary.featuredPosition(),
         summary.updatedAt());
   }
