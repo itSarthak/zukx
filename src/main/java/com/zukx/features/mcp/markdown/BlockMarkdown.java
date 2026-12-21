@@ -25,21 +25,18 @@ public final class BlockMarkdown {
   private static final int MAX_DOCUMENT = 400_000;
   private static final int MAX_ALT = 1_000;
 
-  private static final Pattern FENCE = Pattern.compile("( {0,3})(`{3,}(?=[^`]*$)|~{3,}).*");
-  private static final Pattern DIVIDER =
-      Pattern.compile(" {0,3}(?:(?:\\*[ \\t]*){3,}|(?:-[ \\t]*){3,}|(?:_[ \\t]*){3,})");
-  private static final Pattern HEADING = Pattern.compile(" {0,3}(#{1,6})(?:[ \\t]+(.*))?");
+  // Lines are split at newlines only, so "." must match every other character. Repeated groups are
+  // avoided throughout: Java matches them recursively and a long line would overflow the stack.
+  private static final Pattern FENCE = Pattern.compile("(?s)( {0,3})(`{3,}+(?=[^`]*+$)|~{3,}+).*");
+  private static final Pattern HEADING = Pattern.compile("(?s) {0,3}(#{1,6})(?:[ \\t]+(.*))?");
   private static final Pattern CLOSING_HASHES = Pattern.compile("(?:^|[ \\t])#+[ \\t]*$");
-  private static final Pattern QUOTE = Pattern.compile(" {0,3}> ?(.*)");
+  private static final Pattern QUOTE = Pattern.compile("(?s) {0,3}> ?(.*)");
   private static final Pattern ITEM =
-      Pattern.compile(" {0,3}([-*+]|([0-9]{1,9})[.)])(?:[ \\t]+(.*))?");
+      Pattern.compile("(?s) {0,3}([-*+]|([0-9]{1,9})[.)])(?:[ \\t]+(.*))?");
   private static final Pattern INDENTED_ITEM =
-      Pattern.compile("[ \\t]{2,}(?:[-*+]|[0-9]{1,9}[.)])(?:[ \\t].*)?");
-  private static final Pattern TASK = Pattern.compile("\\[[ xX]](?:[ \\t].*)?");
-  private static final Pattern DELIMITER_ROW =
-      Pattern.compile(" {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*");
-  private static final Pattern REFERENCE =
-      Pattern.compile(" {0,3}\\[(?:\\\\.|[^\\]\\\\])+]:[ \\t]*\\S.*");
+      Pattern.compile("(?s)[ \\t]{2,}(?:[-*+]|[0-9]{1,9}[.)])(?:[ \\t].*)?");
+  private static final Pattern TASK = Pattern.compile("(?s)\\[[ xX]](?:[ \\t].*)?");
+  private static final Pattern DELIMITER_CELL = Pattern.compile(":?-+:?");
   private static final Pattern ASSET =
       Pattern.compile(
           "asset:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
@@ -91,7 +88,7 @@ public final class BlockMarkdown {
       }
       if (!construct(current)) {
         if (paragraph.isEmpty()) {
-          if (REFERENCE.matcher(current).matches()) {
+          if (isReference(current)) {
             throw refusal(line, "Reference links are not supported; write [label](url).");
           }
           paragraphLine = line;
@@ -109,7 +106,7 @@ public final class BlockMarkdown {
     if ((match = FENCE.matcher(current)).matches()) {
       flush();
       code(match.group(1).length(), match.group(2));
-    } else if (DIVIDER.matcher(current).matches()) {
+    } else if (isDivider(current)) {
       flush();
       block("divider");
       line++;
@@ -255,7 +252,7 @@ public final class BlockMarkdown {
     return !next.isBlank()
         && !INDENTED_ITEM.matcher(next).matches()
         && !ITEM.matcher(next).matches()
-        && !DIVIDER.matcher(next).matches()
+        && !isDivider(next)
         && !FENCE.matcher(next).matches()
         && !HEADING.matcher(next).matches()
         && !QUOTE.matcher(next).matches()
@@ -323,10 +320,54 @@ public final class BlockMarkdown {
   }
 
   private boolean startsTable(int at) {
-    return at + 1 < lines.length
-        && lines[at].indexOf('|') >= 0
-        && lines[at + 1].indexOf('|') >= 0
-        && DELIMITER_ROW.matcher(lines[at + 1]).matches();
+    return at + 1 < lines.length && lines[at].indexOf('|') >= 0 && isDelimiterRow(lines[at + 1]);
+  }
+
+  /** The |---|---| line under a table's header. */
+  private static boolean isDelimiterRow(String row) {
+    return indent(row) <= 3
+        && row.indexOf('|') >= 0
+        && cells(row).stream().allMatch(cell -> DELIMITER_CELL.matcher(cell).matches());
+  }
+
+  /** Three or more of one of * - _ and nothing else but spaces. */
+  private static boolean isDivider(String current) {
+    int start = indent(current);
+    if (start > 3 || start == current.length() || "*-_".indexOf(current.charAt(start)) < 0) {
+      return false;
+    }
+    char marker = current.charAt(start);
+    int count = 0;
+    for (int i = start; i < current.length(); i++) {
+      char c = current.charAt(i);
+      if (c == marker) {
+        count++;
+      } else if (c != ' ' && c != '\t') {
+        return false;
+      }
+    }
+    return count >= 3;
+  }
+
+  /** A {@code [label]: address} definition, which reference links would need. */
+  private static boolean isReference(String current) {
+    int start = indent(current);
+    if (start > 3 || !current.startsWith("[", start)) {
+      return false;
+    }
+    int i = start + 1;
+    while (i < current.length() && current.charAt(i) != ']') {
+      i += current.charAt(i) == '\\' ? 2 : 1;
+    }
+    return i > start + 1 && current.startsWith("]:", i) && !current.substring(i + 2).isBlank();
+  }
+
+  private static int indent(String current) {
+    int spaces = 0;
+    while (spaces < current.length() && current.charAt(spaces) == ' ') {
+      spaces++;
+    }
+    return spaces;
   }
 
   private void table() {

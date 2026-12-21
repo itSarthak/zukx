@@ -142,4 +142,36 @@ class BlockMarkdownTest {
     refuses("|" + "a|".repeat(21) + "\n|" + "-|".repeat(21), "20 columns");
     refuses("| " + "x".repeat(4_001) + " |\n|---|", "4000 characters");
   }
+
+  /** Long lines must not overflow the stack or take quadratic time. */
+  @Test
+  void survivesHostileInput() {
+    String[] hostile = {
+      "[" + "a".repeat(100_000),
+      "[" + "\\a".repeat(100_000),
+      "- ".repeat(100_000) + "x",
+      "* ".repeat(100_000),
+      "|a|\n" + "|-".repeat(100_000),
+      "`".repeat(100_000) + "x`",
+      "<u>".repeat(30_000) + "]".repeat(100_000),
+      "[".repeat(50_000) + "[x](https://a.io)".repeat(5_000),
+      "[a](u (".repeat(30_000),
+      "[a](u \"".repeat(30_000) + "x"
+    };
+    for (String markdown : hostile) {
+      long start = System.nanoTime();
+      try {
+        BlockMarkdown.parse(markdown);
+      } catch (McpToolFailure refused) {
+        // Refusing is fine; crashing or stalling is not.
+      }
+      assertTrue(
+          System.nanoTime() - start < 2_000_000_000L, "too slow: " + markdown.substring(0, 20));
+    }
+  }
+
+  @Test
+  void readsUnicodeLineSeparatorsAsOrdinaryCharacters() {
+    reads("# a\u2028b", "{'type':'heading','text':'a\u2028b'}");
+  }
 }

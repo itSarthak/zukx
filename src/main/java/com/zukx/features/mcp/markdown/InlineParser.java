@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  */
 final class InlineParser {
   private static final int MAX_DEPTH = 32;
+  private static final int MAX_TITLE = 2_000;
   private static final Pattern DIALECT_TAG =
       Pattern.compile(
           "<br ?/?>|</?(?:u|s|em|strong|code|small)>|<span data-size=\"large\">|</span>");
@@ -85,7 +86,7 @@ final class InlineParser {
     private Item item;
     private Run runsBefore;
     private boolean image;
-    private boolean holdsLink;
+    private int order;
   }
 
   /** Where a link's {@code (destination)} ends, and the address it names. */
@@ -96,7 +97,11 @@ final class InlineParser {
   private Item tail = head;
   private final Run runsHead = new Run();
   private Run runsTail = runsHead;
-  private final List<Opener> openers = new ArrayList<>();
+  private final List<Opener> brackets = new ArrayList<>();
+  private final List<Opener> tags = new ArrayList<>();
+  private int opened;
+  // The newest opening bracket that became a link; any bracket older than it holds that link.
+  private int linked;
   private final Map<String, Integer> openTags = new HashMap<>();
   private final StringBuilder pending = new StringBuilder();
   private Map<Integer, List<Integer>> backtickRuns;
@@ -217,13 +222,12 @@ final class InlineParser {
       return;
     }
     flush();
-    int index = openers.size() - 1;
-    while (!name.equals(openers.get(index).tag)) {
-      index--;
+    Opener opener = popTag();
+    while (!name.equals(opener.tag)) {
+      opener = popTag();
     }
-    Opener opener = openers.get(index);
     // Anything opened inside and never closed was only text.
-    drop(index);
+    dropAfter(opener.order);
     wrap(opener, TAGS.get(name), null);
   }
 
@@ -243,20 +247,16 @@ final class InlineParser {
 
   private void closeBracket() {
     flush();
-    int index = openers.size() - 1;
-    while (index >= 0 && openers.get(index).tag != null) {
-      index--;
-    }
-    Destination destination = index < 0 ? null : destination(source, position + 1);
+    Destination destination = brackets.isEmpty() ? null : destination(source, position + 1);
     if (destination == null) {
-      if (index >= 0) {
-        openers.remove(index);
+      if (!brackets.isEmpty()) {
+        brackets.removeLast();
       }
       pending.append(']');
       position++;
       return;
     }
-    Opener opener = openers.get(index);
+    Opener opener = brackets.removeLast();
     if (opener.image) {
       throw refusal(
           "An image cannot sit inside text. Put ![alt](asset:<id>) on its own line in"
@@ -265,12 +265,12 @@ final class InlineParser {
     if (destination.titled()) {
       throw refusal("Link titles are not supported; write [label](url).");
     }
-    if (opener.holdsLink) {
+    if (linked > opener.order) {
       throw refusal("A link cannot contain another link.");
     }
     String href = safe(destination.url());
-    drop(index);
-    openers.forEach(outer -> outer.holdsLink |= outer.tag == null);
+    dropAfter(opener.order);
+    linked = opener.order;
     wrap(opener, Tag.LINK, href);
     position = destination.end();
   }
@@ -332,8 +332,12 @@ final class InlineParser {
     boolean titled = false;
     if (after > i && after < source.length() && "\"'(".indexOf(source.charAt(after)) >= 0) {
       char quote = source.charAt(after) == '(' ? ')' : source.charAt(after);
-      int end = source.indexOf(quote, after + 1);
-      if (end < 0) {
+      // Bounded, so that many unclosed titles cannot each search the whole input.
+      int end = after + 1;
+      while (end < source.length() && source.charAt(end) != quote && end - after < MAX_TITLE) {
+        end++;
+      }
+      if (end == source.length() || source.charAt(end) != quote) {
         return null;
       }
       after = skipSpace(source, end + 1);
@@ -484,19 +488,28 @@ final class InlineParser {
     opener.runsBefore = runsTail;
     opener.item = append(new Item());
     opener.item.text = literal;
-    openers.add(opener);
-    if (tag != null) {
+    opener.order = ++opened;
+    if (tag == null) {
+      brackets.add(opener);
+    } else {
+      tags.add(opener);
       openTags.merge(tag, 1, Integer::sum);
     }
   }
 
-  /** Forgets the opener at {@code index} and every one after it. */
-  private void drop(int index) {
-    while (openers.size() > index) {
-      Opener opener = openers.removeLast();
-      if (opener.tag != null) {
-        openTags.merge(opener.tag, -1, Integer::sum);
-      }
+  private Opener popTag() {
+    Opener opener = tags.removeLast();
+    openTags.merge(opener.tag, -1, Integer::sum);
+    return opener;
+  }
+
+  /** Forgets everything opened after this point: it stays as the characters that were written. */
+  private void dropAfter(int order) {
+    while (!tags.isEmpty() && tags.getLast().order > order) {
+      popTag();
+    }
+    while (!brackets.isEmpty() && brackets.getLast().order > order) {
+      brackets.removeLast();
     }
   }
 
