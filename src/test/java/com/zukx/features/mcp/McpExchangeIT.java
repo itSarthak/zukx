@@ -40,7 +40,7 @@ class McpExchangeIT {
     var initialized = client.connect();
     assertEquals(McpClient.STATEFUL_VERSION, initialized.path("protocolVersion").asText());
     assertTrue(initialized.path("capabilities").has("tools"));
-    assertEquals(14, client.request("tools/list", "{}").path("result").path("tools").size());
+    assertEquals(15, client.request("tools/list", "{}").path("result").path("tools").size());
     assertTrue(client.ok("get_profile", "{}").path("setupComplete").asBoolean());
 
     var end =

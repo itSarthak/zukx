@@ -208,6 +208,7 @@ class McpWriteToolsTest {
     assertEquals(
         List.of(
             "create_draft",
+            "create_image_upload",
             "delete_block",
             "insert_block",
             "insert_blocks",
