@@ -14,7 +14,9 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
+import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
@@ -110,5 +112,28 @@ class McpResourceLimitsTest {
     var response = client.send(client.post(initialize(client, 64 * 1024)).build());
     assertEquals(413, response.statusCode());
     assertEquals(before, held());
+  }
+
+  @Test
+  void limitsEveryRequestOfAnAccountAcrossItsTokens() throws Exception {
+    UUID author = world.reader();
+    var first = client(author);
+    var second = client(author);
+    first.connect(); // two requests
+    for (int i = 0; i < 298; i++) {
+      assertEquals(200, second.send(second.post(ping(0)).build()).statusCode(), "request " + i);
+    }
+    HttpResponse<String> refused = first.send(first.post(ping(0)).build());
+    assertEquals(429, refused.statusCode());
+    long wait = Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow());
+    assertTrue(wait > 0 && wait <= 60, "Retry-After " + wait);
+    var stream =
+        HttpRequest.newBuilder(base.resolve("/mcp"))
+            .header("Authorization", "Bearer " + AgentTokens.create(world, author).value())
+            .header("Mcp-Session-Id", first.session())
+            .build();
+    assertEquals(429, first.send(stream).statusCode());
+    var other = client(world.reader());
+    assertEquals(200, other.send(other.post(ping(0)).build()).statusCode());
   }
 }

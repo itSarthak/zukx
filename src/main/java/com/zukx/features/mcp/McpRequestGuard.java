@@ -1,13 +1,17 @@
 package com.zukx.features.mcp;
 
+import com.zukx.features.engagement.api.EngagementErrors.RateLimitedException;
+import com.zukx.features.mcp.auth.McpCaller;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.filters.Filters;
+import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.vertx.core.Handler;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -30,6 +34,8 @@ public class McpRequestGuard {
 
   private static final Set<String> KEPT_METHODS = Set.of("initialize", "subscriptions/listen");
 
+  @Inject McpRateLimiter limiter;
+
   private final long bodyLimit;
   private final Handler<RoutingContext> body;
 
@@ -50,8 +56,15 @@ public class McpRequestGuard {
   }
 
   private void admit(RoutingContext context) {
-    if (!guarded(context)) {
+    if (!guarded(context) || !(context.user() instanceof QuarkusHttpUser user)) {
       context.next();
+      return;
+    }
+    var caller = McpCaller.of(user.getSecurityIdentity());
+    try {
+      limiter.check(caller.account(), McpRateLimiter.Kind.REQUEST);
+    } catch (RateLimitedException limited) {
+      tooMany(context, limited.retryAfterSeconds());
       return;
     }
     String length = context.request().getHeader("Content-Length");
@@ -88,6 +101,11 @@ public class McpRequestGuard {
     } catch (RuntimeException notAnObject) {
       return null;
     }
+  }
+
+  private static void tooMany(RoutingContext context, long seconds) {
+    context.response().putHeader("Retry-After", Long.toString(seconds));
+    refuse(context, 429);
   }
 
   private static void refuse(RoutingContext context, int status) {
