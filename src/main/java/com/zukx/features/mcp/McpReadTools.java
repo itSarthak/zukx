@@ -131,7 +131,7 @@ public class McpReadTools {
         });
   }
 
-  private static UUID id(String postId) {
+  static UUID id(String postId) {
     if (postId == null || !ID.matcher(postId).matches()) {
       throw new McpToolFailure(
           "VALIDATION_FAILED", "post_id: use the id of a post returned by list_posts.");

@@ -22,6 +22,8 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class McpToolCalls {
   private static final Logger LOG = Logger.getLogger(McpToolCalls.class.getName());
+  static final String STALE_REVISION =
+      "The post changed; call get_post again and retry with the new revision";
 
   @Inject SecurityIdentity identity;
   @Inject McpRateLimiter limiter;
@@ -104,10 +106,7 @@ public class McpToolCalls {
           new McpToolFailure(
               "CONFLICT",
               "The post's current state does not allow this. Call get_post again and check it.");
-      case 412 ->
-          new McpToolFailure(
-              "STALE_REVISION",
-              "The post changed; call get_post again and retry with the new revision");
+      case 412 -> new McpToolFailure("STALE_REVISION", STALE_REVISION);
       case 422 ->
           new McpToolFailure(
               "VALIDATION_FAILED", "ZUKX rejected these values. Check them and try again.");

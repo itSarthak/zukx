@@ -100,15 +100,17 @@ class McpReadToolsTest {
   }
 
   @Test
-  void offersOnlyReadToolsWithFlatInputs() throws Exception {
+  void offersTheReadingToolsAsReadOnlyWithFlatInputs() throws Exception {
     var client = connect(world.reader());
     var tools = client.request("tools/list", "{}").path("result").path("tools");
     var names = new ArrayList<String>();
     for (JsonNode tool : tools) {
       String name = tool.path("name").asText();
-      names.add(name);
       assertTrue(tool.path("description").asText().length() > 40, name);
-      assertTrue(tool.path("annotations").path("readOnlyHint").asBoolean(), name);
+      if (!tool.path("annotations").path("readOnlyHint").asBoolean()) {
+        continue;
+      }
+      names.add(name);
       assertFalse(tool.path("annotations").path("destructiveHint").asBoolean(), name);
       var schema = tool.path("inputSchema");
       assertFalse(schema.toString().matches("(?s).*(\\$ref|oneOf|anyOf|allOf).*"), name);

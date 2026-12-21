@@ -40,7 +40,7 @@ class McpExchangeIT {
     var initialized = client.connect();
     assertEquals(McpClient.STATEFUL_VERSION, initialized.path("protocolVersion").asText());
     assertTrue(initialized.path("capabilities").has("tools"));
-    assertEquals(3, client.request("tools/list", "{}").path("result").path("tools").size());
+    assertEquals(10, client.request("tools/list", "{}").path("result").path("tools").size());
     assertTrue(client.ok("get_profile", "{}").path("setupComplete").asBoolean());
 
     var end =
@@ -56,7 +56,8 @@ class McpExchangeIT {
 
   @Test
   void aStatelessClientNeedsNoHandshakeOrSession() throws Exception {
-    var client = new McpClient(base, AgentTokens.create(world, world.reader()).value());
+    var client =
+        new McpClient(base, AgentTokens.create(world, world.reader(), "posts:write").value());
 
     var discovered = client.stateless("server/discover", null, "{}");
     assertEquals(200, discovered.statusCode(), discovered.body());
@@ -69,7 +70,7 @@ class McpExchangeIT {
             .contains(McpClient.STATELESS_VERSION));
 
     var listed = client.stateless("tools/list", null, "{}");
-    assertEquals(3, client.message(listed).path("result").path("tools").size(), listed.body());
+    assertEquals(10, client.message(listed).path("result").path("tools").size(), listed.body());
 
     var called =
         client.stateless(
@@ -79,6 +80,15 @@ class McpExchangeIT {
     var result = client.message(called).path("result");
     assertTrue(
         json.readTree(McpClient.text(result)).path("setupComplete").asBoolean(), called.body());
+
+    var written =
+        client.stateless(
+            "tools/call",
+            "create_draft",
+            "{\"name\":\"create_draft\",\"arguments\":"
+                + "{\"client_request_id\":\"stateless\",\"markdown\":\"# Hi\"}}");
+    var draft = json.readTree(McpClient.text(client.message(written).path("result")));
+    assertEquals(2, draft.path("revision").asLong(), written.body());
 
     var anonymous = new McpClient(base, null).stateless("tools/list", null, "{}");
     assertEquals(401, anonymous.statusCode());

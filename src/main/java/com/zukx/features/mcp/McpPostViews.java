@@ -54,22 +54,13 @@ final class McpPostViews {
             draft.description(),
             draft.tagLabels(),
             draft.canonicalUrlOverride(),
-            theme(draft.readerThemeCode()),
+            ToolChoices.Theme.of(draft.readerThemeCode()).value(),
             draft.wide() ? "wide" : "normal",
             draft.thumbnailAssetId()),
         blocks);
   }
 
-  /** The reader palettes, by the codes the editor stores; unknown codes render as monochrome. */
-  private static String theme(int code) {
-    return switch (code) {
-      case 1 -> "green";
-      case 3 -> "blue";
-      default -> "monochrome";
-    };
-  }
-
-  private static ObjectNode block(JsonNode stored) {
+  static ObjectNode block(JsonNode stored) {
     String type = stored.path("type").asText();
     ObjectNode view = JsonNodeFactory.instance.objectNode();
     view.set("id", stored.get("id"));
