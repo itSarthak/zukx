@@ -160,6 +160,9 @@ final class RichText {
   }
 
   private static final class Parser {
+    /** Far beyond real formatting; it bounds every walk of the open elements and the tree. */
+    private static final int MAX_DEPTH = 64;
+
     /** An open element; a null {@code element} only absorbs its own closing tag. */
     private record Open(String name, Element element) {}
 
@@ -167,6 +170,7 @@ final class RichText {
     private final List<Node> root = new ArrayList<>();
     private final List<Open> open = new ArrayList<>();
     private int position;
+    private int[] tagEnds;
 
     private Parser(String markup) {
       this.markup = markup;
@@ -212,19 +216,36 @@ final class RichText {
       }
     }
 
+    /** The first {@code >} outside quotes at or after {@code from}, or -1. */
     private int closeOfTag(int from) {
-      char quote = 0;
-      for (int i = from; i < markup.length(); i++) {
+      if (tagEnds == null) {
+        tagEnds = tagEnds();
+      }
+      return tagEnds[from];
+    }
+
+    /** {@link #closeOfTag} for every position at once: scanning per tag would be quadratic. */
+    private int[] tagEnds() {
+      int length = markup.length();
+      int[] ends = new int[length + 1];
+      ends[length] = -1;
+      int nextDouble = -1;
+      int nextSingle = -1;
+      for (int i = length - 1; i >= 0; i--) {
         char c = markup.charAt(i);
-        if (quote != 0) {
-          quote = c == quote ? 0 : quote;
-        } else if (c == '"' || c == '\'') {
-          quote = c;
-        } else if (c == '>') {
-          return i;
+        if (c == '>') {
+          ends[i] = i;
+        } else if (c == '"') {
+          ends[i] = nextDouble < 0 ? -1 : ends[nextDouble + 1];
+          nextDouble = i;
+        } else if (c == '\'') {
+          ends[i] = nextSingle < 0 ? -1 : ends[nextSingle + 1];
+          nextSingle = i;
+        } else {
+          ends[i] = ends[i + 1];
         }
       }
-      return -1;
+      return ends;
     }
 
     private void open(String name, String attributes) {
@@ -237,7 +258,7 @@ final class RichText {
         return;
       }
       Tag tag = TAGS.get(name);
-      if (tag == null) {
+      if (tag == null || open.size() >= MAX_DEPTH) {
         return;
       }
       String href = null;
@@ -347,6 +368,8 @@ final class RichText {
 
   private static List<Node> mergeElements(List<Node> nodes) {
     var merged = new ArrayList<Node>();
+    // The children of the last element once it has absorbed a neighbour: appended to, not copied.
+    List<Node> joined = null;
     for (Node node : nodes) {
       if (node instanceof Element next
           && !merged.isEmpty()
@@ -354,11 +377,14 @@ final class RichText {
           && last.tag() == next.tag()
           // Two links to one place next to each other were still written as two links.
           && next.tag() != Tag.LINK) {
-        var children = new ArrayList<>(last.children());
-        children.addAll(next.children());
-        merged.set(merged.size() - 1, new Element(last.tag(), last.href(), children));
+        if (joined == null) {
+          joined = new ArrayList<>(last.children());
+          merged.set(merged.size() - 1, new Element(last.tag(), last.href(), joined));
+        }
+        joined.addAll(next.children());
       } else {
         merged.add(node);
+        joined = null;
       }
     }
     merged.replaceAll(
@@ -409,21 +435,23 @@ final class RichText {
 
   private static List<Node> mergeText(List<Node> nodes) {
     var result = new ArrayList<Node>();
+    var run = new StringBuilder();
     for (Node node : nodes) {
       if (node instanceof Element element) {
+        addText(result, run);
         result.add(new Element(element.tag(), element.href(), mergeText(element.children())));
-        continue;
-      }
-      var text = (Text) node;
-      if (text.value().isEmpty()) {
-        continue;
-      }
-      if (!result.isEmpty() && result.getLast() instanceof Text last) {
-        result.set(result.size() - 1, new Text(last.value() + text.value()));
       } else {
-        result.add(text);
+        run.append(((Text) node).value());
       }
     }
+    addText(result, run);
     return result;
+  }
+
+  private static void addText(List<Node> nodes, StringBuilder run) {
+    if (!run.isEmpty()) {
+      nodes.add(new Text(run.toString()));
+      run.setLength(0);
+    }
   }
 }

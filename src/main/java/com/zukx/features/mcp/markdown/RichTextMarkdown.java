@@ -33,7 +33,6 @@ public final class RichTextMarkdown {
 
   private static final Pattern ENTITY_AFTER_AMPERSAND =
       Pattern.compile("(?:[a-zA-Z][a-zA-Z0-9]*|#\\d+|#[xX][0-9a-fA-F]+);");
-  private static final Pattern DELIMITER_ROW = Pattern.compile("[|: \\-]*-[|: \\-]*");
 
   static final int MAX_TEXT = 50_000;
   private static final int MAX_RICH_TEXT = 120_000;
@@ -290,28 +289,43 @@ public final class RichTextMarkdown {
   /** Whether the character would make its line a heading, list item, rule or table. */
   private static boolean startsABlock(String text, int index, CharSequence out) {
     char c = text.charAt(index);
-    int end = text.indexOf('\n', index);
-    String rest = text.substring(index, end < 0 ? text.length() : end);
-    if ((c == '.' || c == ')') && (rest.length() == 1 || rest.charAt(1) == ' ')) {
-      return numbersALine(out);
+    if (c == '.' || c == ')') {
+      boolean alone = index + 1 == text.length() || " \n".indexOf(text.charAt(index + 1)) >= 0;
+      return alone && numbersALine(out);
     }
-    if (!startsALine(out)) {
+    // Only these can open a block, so only they are worth looking back and ahead for.
+    if ("#+-=|:".indexOf(c) < 0 || !startsALine(out, out.length())) {
       return false;
     }
+    int end = text.indexOf('\n', index);
+    String rest = text.substring(index, end < 0 ? text.length() : end);
     return switch (c) {
       case '#' -> rest.matches("#{1,6}(?: .*)?");
       case '+' -> rest.length() == 1 || rest.charAt(1) == ' ';
-      case '-' ->
-          rest.length() == 1 || rest.charAt(1) == ' ' || DELIMITER_ROW.matcher(rest).matches();
+      case '-' -> rest.length() == 1 || rest.charAt(1) == ' ' || delimiterRow(rest);
       case '=' -> rest.strip().chars().allMatch(next -> next == '=');
-      case '|', ':' -> DELIMITER_ROW.matcher(rest).matches();
+      case '|', ':' -> delimiterRow(rest);
       default -> false;
     };
   }
 
-  /** Only spaces since the last line break. */
-  private static boolean startsALine(CharSequence out) {
-    int i = out.length() - 1;
+  /** The line under a table's header: pipes, colons, spaces and at least one dash. */
+  private static boolean delimiterRow(String line) {
+    boolean dash = false;
+    for (int i = 0; i < line.length(); i++) {
+      char c = line.charAt(i);
+      if (c == '-') {
+        dash = true;
+      } else if (c != '|' && c != ':' && c != ' ') {
+        return false;
+      }
+    }
+    return dash;
+  }
+
+  /** Only spaces between the last line break and {@code end}. */
+  private static boolean startsALine(CharSequence out, int end) {
+    int i = end - 1;
     while (i >= 0 && out.charAt(i) == ' ') {
       i--;
     }
@@ -326,6 +340,6 @@ public final class RichTextMarkdown {
       i--;
       digits++;
     }
-    return digits > 0 && digits <= 9 && startsALine(out.subSequence(0, i + 1));
+    return digits > 0 && digits <= 9 && startsALine(out, i + 1);
   }
 }
