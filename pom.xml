@@ -10,6 +10,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <quarkus.version>3.40.1.2</quarkus.version>
         <test.plugin.version>3.5.4</test.plugin.version>
+        <quarkus-mcp-server.version>2.1.1</quarkus-mcp-server.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -27,10 +28,12 @@
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-hibernate-orm-panache</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-jdbc-postgresql</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-scheduler</artifactId></dependency>
+        <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-security</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-flyway</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-flyway-postgresql</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-smallrye-openapi</artifactId></dependency>
         <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>io.quarkiverse.mcp</groupId><artifactId>quarkus-mcp-server-http</artifactId><version>${quarkus-mcp-server.version}</version></dependency>
         <dependency><groupId>com.nimbusds</groupId><artifactId>nimbus-jose-jwt</artifactId><version>10.11</version></dependency>
         <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><version>2.34.0</version></dependency>
         <dependency><groupId>software.amazon.awssdk</groupId><artifactId>url-connection-client</artifactId><version>2.34.0</version></dependency>

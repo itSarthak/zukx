@@ -16,6 +16,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -104,6 +105,52 @@ public class AccessTokenService {
       if (update.executeUpdate() == 0) {
         throw new WebApplicationException(404);
       }
+    }
+  }
+
+  /**
+   * The grant behind a token that exists, has not expired and was not revoked. Records the use, at
+   * most once an hour so that reading does not mean writing.
+   */
+  public Optional<McpCaller> authenticate(String token) throws SQLException {
+    if (!AccessTokenFormat.wellFormed(token)) {
+      return Optional.empty();
+    }
+    try (var connection = database.getConnection();
+        var query =
+            connection.prepareStatement(
+                """
+                SELECT id, author_id, scopes,
+                    last_used_at IS NULL OR last_used_at < now() - interval '1 hour' AS unrecorded
+                FROM access_tokens
+                WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > now()
+                """)) {
+      query.setBytes(1, AccessTokenFormat.hash(token));
+      try (var row = query.executeQuery()) {
+        if (!row.next()) {
+          return Optional.empty();
+        }
+        UUID id = row.getObject("id", UUID.class);
+        var array = row.getArray("scopes");
+        var scopes = EnumSet.noneOf(Scope.class);
+        for (String value : (String[]) array.getArray()) {
+          Scope.of(value).ifPresent(scopes::add);
+        }
+        array.free();
+        var caller = new McpCaller(row.getObject("author_id", UUID.class), id, scopes);
+        if (row.getBoolean("unrecorded")) {
+          recordUse(connection, id);
+        }
+        return Optional.of(caller);
+      }
+    }
+  }
+
+  private static void recordUse(Connection connection, UUID id) throws SQLException {
+    try (var update =
+        connection.prepareStatement("UPDATE access_tokens SET last_used_at = now() WHERE id = ?")) {
+      update.setObject(1, id);
+      update.executeUpdate();
     }
   }
 
