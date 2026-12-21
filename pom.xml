@@ -8,7 +8,7 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <quarkus.version>3.37.4</quarkus.version>
+        <quarkus.version>3.40.1.2</quarkus.version>
         <test.plugin.version>3.5.4</test.plugin.version>
     </properties>
     <dependencyManagement>
