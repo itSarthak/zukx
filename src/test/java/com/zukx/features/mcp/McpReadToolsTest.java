@@ -124,7 +124,8 @@ class McpReadToolsTest {
           .forEachRemaining(field -> assertFalse(field.matches("(?i).*(author|account).*"), field));
     }
     assertEquals(
-        List.of("get_post", "get_profile", "list_posts"), names.stream().sorted().toList());
+        List.of("check_publish", "get_post", "get_profile", "list_posts"),
+        names.stream().sorted().toList());
     for (JsonNode tool : tools) {
       if (tool.path("name").asText().equals("get_post")) {
         assertEquals("[\"post_id\"]", tool.path("inputSchema").path("required").toString());
