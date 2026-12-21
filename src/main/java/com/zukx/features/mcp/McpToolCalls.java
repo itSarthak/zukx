@@ -7,11 +7,13 @@ import com.zukx.features.onboarding.OnboardingService;
 import com.zukx.shared.http.ApiErrorMapper;
 import io.quarkiverse.mcp.server.ToolCallException;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -25,9 +27,13 @@ public class McpToolCalls {
   static final String STALE_REVISION =
       "The post changed; call get_post again and retry with the new revision";
 
+  /** Set on a tool call's request; see {@link McpRequestGuard}. */
+  static final String RAN = "zukx.mcp.toolRan";
+
   @Inject SecurityIdentity identity;
   @Inject McpRateLimiter limiter;
   @Inject OnboardingService onboarding;
+  @Inject CurrentVertxRequest request;
 
   @FunctionalInterface
   public interface Action<T> {
@@ -36,6 +42,7 @@ public class McpToolCalls {
 
   public <T> T run(String tool, Scope scope, McpRateLimiter.Kind limit, Action<T> action) {
     McpCaller caller = McpCaller.of(identity);
+    markRun();
     String outcome = "INTERNAL_ERROR";
     try {
       if (!caller.scopes().contains(scope)) {
@@ -59,16 +66,27 @@ public class McpToolCalls {
       }
       throw new ToolCallException(refusal.getMessage());
     } finally {
-      LOG.info(
-          "operation=mcp_tool tool="
-              + tool
-              + " tokenId="
-              + caller.tokenId()
-              + " accountId="
-              + caller.account()
-              + " outcome="
-              + outcome);
+      LOG.info(line(tool, caller, outcome));
     }
+  }
+
+  private void markRun() {
+    var context = request.getCurrent();
+    if (context != null && context.get(RAN) instanceof AtomicBoolean ran) {
+      ran.set(true);
+    }
+  }
+
+  /** The one log line a tool call leaves. */
+  static String line(String tool, McpCaller caller, String outcome) {
+    return "operation=mcp_tool tool="
+        + tool
+        + " tokenId="
+        + caller.tokenId()
+        + " accountId="
+        + caller.account()
+        + " outcome="
+        + outcome;
   }
 
   /** Writing tools and reads of posts need a finished account; {@code get_profile} does not. */

@@ -2,6 +2,7 @@ package com.zukx.features.mcp;
 
 import com.zukx.features.engagement.api.EngagementErrors.RateLimitedException;
 import com.zukx.features.mcp.auth.McpCaller;
+import io.quarkiverse.mcp.server.ToolManager;
 import io.quarkiverse.mcp.server.runtime.ConnectionManager;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.filters.Filters;
@@ -17,16 +18,19 @@ import jakarta.inject.Inject;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Logger;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Bounds what an agent can make the server hold. The MCP library accepts any request the global
  * limits allow and keeps what a handshake sends, so the bounds are applied here, to the MCP
  * endpoint only and after authentication: the size of a request, how many an account makes, and,
- * with {@link McpSessions}, how many sessions and open requests it holds.
+ * with {@link McpSessions}, how many sessions and open requests it holds. It also logs the tool
+ * calls the library turns away before {@link McpToolCalls} sees them.
  */
 @ApplicationScoped
 public class McpRequestGuard {
+  private static final Logger LOG = Logger.getLogger(McpRequestGuard.class.getName());
   private static final String ENDPOINT = "/mcp";
   private static final String SESSION_HEADER = "Mcp-Session-Id";
   private static final long OPEN_RETRY_SECONDS = 5;
@@ -44,6 +48,7 @@ public class McpRequestGuard {
   @Inject McpRateLimiter limiter;
   @Inject McpSessions sessions;
   @Inject ConnectionManager connections;
+  @Inject ToolManager tools;
 
   private final long bodyLimit;
   private final Handler<RoutingContext> body;
@@ -136,20 +141,62 @@ public class McpRequestGuard {
   }
 
   private void inspect(RoutingContext context) {
-    if (guarded(context) && keptTooLarge(context)) {
+    JsonObject message = guarded(context) ? message(context) : null;
+    if (message == null) {
+      context.next();
+      return;
+    }
+    if (keptTooLarge(context, message)) {
       refuse(context, 413);
       return;
+    }
+    if (context.request().method() == HttpMethod.POST
+        && "tools/call".equals(message.getValue("method"))
+        && context.user() instanceof QuarkusHttpUser user) {
+      logUnlessRun(context, McpCaller.of(user.getSecurityIdentity()), message);
+      // The library fails on a call with no name and never answers it.
+      if (message.getValue("params") instanceof JsonObject params
+          && params.getValue("name") == null) {
+        refuse(context, 400);
+        return;
+      }
     }
     context.next();
   }
 
-  private static boolean keptTooLarge(RoutingContext context) {
-    var buffer = context.body() == null ? null : context.body().buffer();
-    if (buffer == null || buffer.length() <= KEPT_BODY_BYTES) {
-      return false;
+  private static boolean keptTooLarge(RoutingContext context, JsonObject message) {
+    return context.body().buffer().length() > KEPT_BODY_BYTES
+        && KEPT_METHODS.contains(String.valueOf(message.getValue("method")));
+  }
+
+  /**
+   * Logs a tool call that is answered without {@link McpToolCalls} having run it: an unknown tool,
+   * or arguments the library cannot use. Nothing the agent sent is logged; a tool is named only
+   * when it is one of ours.
+   */
+  private void logUnlessRun(RoutingContext context, McpCaller caller, JsonObject message) {
+    var ran = new AtomicBoolean();
+    context.put(McpToolCalls.RAN, ran);
+    String tool = toolName(message);
+    // When the answer starts, a tool that was going to run has started. The end handler cannot tell
+    // an answered request from an abandoned one: over HTTP/2 it may report a closed connection.
+    context.addHeadersEndHandler(
+        done -> {
+          if (!ran.get()) {
+            LOG.info(McpToolCalls.line(tool, caller, "REJECTED"));
+          }
+        });
+  }
+
+  private String toolName(JsonObject message) {
+    if (message.getValue("params") instanceof JsonObject params
+        && params.getValue("name") instanceof String name) {
+      var known = tools.getTool(name);
+      if (known != null) {
+        return known.name();
+      }
     }
-    JsonObject message = message(context);
-    return message != null && KEPT_METHODS.contains(String.valueOf(message.getValue("method")));
+    return "unknown";
   }
 
   /** The body as a JSON object, or null; the library answers for anything else. */
