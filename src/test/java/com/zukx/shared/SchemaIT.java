@@ -4,11 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.zukx.support.TestSettings;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Properties;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class SchemaIT {
-  private static final Properties FIXTURES = new Properties();
+  private static TestSettings fixtures;
   private static final String SCHEMA =
       "schema_test_" + UUID.randomUUID().toString().replace("-", "");
   private static Flyway flyway;
@@ -26,15 +26,13 @@ class SchemaIT {
 
   @BeforeAll
   static void migrate() throws IOException {
-    try (var input = SchemaIT.class.getResourceAsStream("/application.properties")) {
-      FIXTURES.load(input);
-    }
+    fixtures = TestSettings.load();
     flyway =
         Flyway.configure()
             .dataSource(
-                FIXTURES.getProperty("quarkus.datasource.jdbc.url"),
-                FIXTURES.getProperty("quarkus.datasource.username"),
-                FIXTURES.getProperty("quarkus.datasource.password"))
+                fixtures.get("quarkus.datasource.jdbc.url"),
+                fixtures.get("quarkus.datasource.username"),
+                fixtures.get("quarkus.datasource.password"))
             .defaultSchema(SCHEMA)
             .cleanDisabled(false)
             .load();
@@ -52,9 +50,9 @@ class SchemaIT {
   void startTransaction() throws SQLException {
     connection =
         DriverManager.getConnection(
-            FIXTURES.getProperty("quarkus.datasource.jdbc.url"),
-            FIXTURES.getProperty("quarkus.datasource.username"),
-            FIXTURES.getProperty("quarkus.datasource.password"));
+            fixtures.get("quarkus.datasource.jdbc.url"),
+            fixtures.get("quarkus.datasource.username"),
+            fixtures.get("quarkus.datasource.password"));
     connection.setSchema(SCHEMA);
     connection.setAutoCommit(false);
   }

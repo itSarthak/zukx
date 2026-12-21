@@ -10,27 +10,24 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.sql.DriverManager;
 import java.time.Duration;
-import java.util.Properties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ComposeServicesIT {
-  private static final Properties FIXTURES = new Properties();
+  private static TestSettings fixtures;
 
   @BeforeAll
   static void loadFixtureSettings() throws IOException {
-    try (var input = ComposeServicesIT.class.getResourceAsStream("/application.properties")) {
-      FIXTURES.load(input);
-    }
+    fixtures = TestSettings.load();
   }
 
   @Test
   void connectsToTheIsolatedPostgresDatabase() throws Exception {
     try (var database =
             DriverManager.getConnection(
-                FIXTURES.getProperty("quarkus.datasource.jdbc.url"),
-                FIXTURES.getProperty("quarkus.datasource.username"),
-                FIXTURES.getProperty("quarkus.datasource.password"));
+                fixtures.get("quarkus.datasource.jdbc.url"),
+                fixtures.get("quarkus.datasource.username"),
+                fixtures.get("quarkus.datasource.password"));
         var statement = database.createStatement();
         var result = statement.executeQuery("SELECT current_database(), current_user")) {
       assertTrue(result.next());
@@ -46,14 +43,13 @@ class ComposeServicesIT {
           200, http.send(get("/minio/health/ready"), BodyHandlers.discarding()).statusCode());
       assertEquals(
           403,
-          http.send(
-                  get("/" + FIXTURES.getProperty("zukx.storage.bucket")), BodyHandlers.discarding())
+          http.send(get("/" + fixtures.get("zukx.storage.bucket")), BodyHandlers.discarding())
               .statusCode());
     }
   }
 
   private static HttpRequest get(String path) {
-    return HttpRequest.newBuilder(URI.create(FIXTURES.getProperty("zukx.storage.endpoint") + path))
+    return HttpRequest.newBuilder(URI.create(fixtures.get("zukx.storage.endpoint") + path))
         .timeout(Duration.ofSeconds(5))
         .GET()
         .build();
