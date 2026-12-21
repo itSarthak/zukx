@@ -116,10 +116,10 @@ public final class McpClient {
   public HttpResponse<String> stateless(String method, String name, String params)
       throws Exception {
     var object = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(params);
-    object
-        .putObject("_meta")
-        .put("io.modelcontextprotocol/protocolVersion", STATELESS_VERSION)
-        .putObject("io.modelcontextprotocol/clientInfo")
+    var meta = object.putObject("_meta");
+    meta.put("io.modelcontextprotocol/protocolVersion", STATELESS_VERSION);
+    meta.putObject("io.modelcontextprotocol/clientCapabilities");
+    meta.putObject("io.modelcontextprotocol/clientInfo")
         .put("name", "test-agent")
         .put("version", "1");
     var request =
