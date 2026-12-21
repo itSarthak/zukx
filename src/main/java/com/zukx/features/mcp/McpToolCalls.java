@@ -56,7 +56,9 @@ public class McpToolCalls {
       T result = action.run(caller);
       outcome = "ok";
       return result;
-    } catch (Exception failure) {
+    } catch (Exception | StackOverflowError | AssertionError | LinkageError failure) {
+      // An Error that leaves the server sound, such as runaway recursion, fails only this call. The
+      // rest, running out of memory above all, propagate.
       McpToolFailure refusal = refusal(failure);
       outcome = refusal.code();
       if (outcome.equals("INTERNAL_ERROR")) {
@@ -97,7 +99,7 @@ public class McpToolCalls {
     }
   }
 
-  private static McpToolFailure refusal(Exception failure) {
+  private static McpToolFailure refusal(Throwable failure) {
     if (failure instanceof McpToolFailure refusal) {
       return refusal;
     }
