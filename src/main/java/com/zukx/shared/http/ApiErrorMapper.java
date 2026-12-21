@@ -23,11 +23,13 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
   public Response toResponse(Exception exception) {
     int status =
         exception instanceof WebApplicationException web ? web.getResponse().getStatus() : 500;
-    Response response =
-        response(
-            status,
-            context,
-            exception instanceof ValidationException validation ? validation.fields : null);
+    Map<String, String> fields = null;
+    if (exception instanceof ValidationException validation) {
+      fields = validation.fields;
+    } else if (exception instanceof LimitException limit) {
+      fields = limit.fields;
+    }
+    Response response = response(status, context, fields);
     if (exception
         instanceof com.zukx.features.engagement.api.EngagementErrors.RateLimitedException limited) {
       return Response.fromResponse(response)
@@ -98,6 +100,20 @@ public class ApiErrorMapper implements ExceptionMapper<Exception> {
 
     public ValidationException(Map<String, String> fields) {
       super(422);
+      this.fields = Map.copyOf(fields);
+    }
+
+    public Map<String, String> fields() {
+      return fields;
+    }
+  }
+
+  /** A {@code 409} for an account limit, with a message that says which one. */
+  public static final class LimitException extends WebApplicationException {
+    private final Map<String, String> fields;
+
+    public LimitException(Map<String, String> fields) {
+      super(409);
       this.fields = Map.copyOf(fields);
     }
   }

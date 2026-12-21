@@ -50,6 +50,8 @@ class OpenApiContractIT {
               Map.entry("/api/v1/me/posts/{id}/restore", List.of("post")),
               Map.entry("/api/v1/me/posts/{id}/featured-position", List.of("put")),
               Map.entry("/api/v1/me/wall-preview", List.of("get")),
+              Map.entry("/api/v1/me/access-tokens", List.of("get", "post")),
+              Map.entry("/api/v1/me/access-tokens/{id}", List.of("delete")),
               Map.entry("/api/v1/me/assets", List.of("post")),
               Map.entry("/api/v1/me/assets/{id}/content", List.of("get")),
               Map.entry("/api/v1/reader/authors/{handle}", List.of("get")),

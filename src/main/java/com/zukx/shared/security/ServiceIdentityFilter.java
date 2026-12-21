@@ -206,6 +206,9 @@ public class ServiceIdentityFilter implements ContainerRequestFilter, ContainerR
     if (isInside(path, OWNER + "/assets")) {
       return "owner_media";
     }
+    if (isInside(path, OWNER + "/access-tokens")) {
+      return "owner_access_tokens";
+    }
     if (isInside(path, OWNER)) {
       return "owner_profile";
     }
