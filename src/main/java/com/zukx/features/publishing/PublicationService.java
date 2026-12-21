@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -122,6 +123,14 @@ public class PublicationService {
   }
 
   private static void validate(ReaderProjection projection) {
+    var errors = problems(projection);
+    if (!errors.isEmpty()) {
+      throw new ApiErrorMapper.ValidationException(errors);
+    }
+  }
+
+  /** What stops this version from being published, by field; empty when nothing does. */
+  public static Map<String, String> problems(ReaderProjection projection) {
     var errors = new LinkedHashMap<String, String>();
     if (projection.title().isBlank()) {
       errors.put("title", "Add a title before publishing.");
@@ -132,9 +141,7 @@ public class PublicationService {
     if (projection.blocks().isEmpty()) {
       errors.put("blocks", "Add reader content before publishing.");
     }
-    if (!errors.isEmpty()) {
-      throw new ApiErrorMapper.ValidationException(errors);
-    }
+    return errors;
   }
 
   private static void updatePost(Connection connection, UUID post, String slug)
