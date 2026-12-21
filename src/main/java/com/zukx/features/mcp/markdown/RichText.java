@@ -63,6 +63,41 @@ final class RichText {
     return new Parser(markup).parse();
   }
 
+  /** The markup the editor stores for this tree; a line break stays a newline. */
+  static String write(List<Node> nodes) {
+    var markup = new StringBuilder();
+    write(nodes, markup);
+    return markup.toString();
+  }
+
+  private static void write(List<Node> nodes, StringBuilder markup) {
+    for (Node node : nodes) {
+      if (node instanceof Text leaf) {
+        markup.append(escapeText(leaf.value()));
+        continue;
+      }
+      var element = (Element) node;
+      markup.append('<').append(element.tag().html);
+      if (element.tag() == Tag.LINK) {
+        markup.append(" href=\"").append(escapeText(element.href())).append('"');
+      } else if (element.tag() == Tag.LARGE) {
+        markup.append(" data-size=\"large\"");
+      }
+      markup.append('>');
+      write(element.children(), markup);
+      markup.append("</").append(element.tag().html).append('>');
+    }
+  }
+
+  /** The frontend's {@code escapeText}. */
+  static String escapeText(String value) {
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;");
+  }
+
   static String plainText(List<Node> nodes) {
     var text = new StringBuilder();
     append(nodes, text);

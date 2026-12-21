@@ -1,5 +1,6 @@
 package com.zukx.features.mcp.markdown;
 
+import com.zukx.features.mcp.McpToolFailure;
 import com.zukx.features.mcp.markdown.RichText.Element;
 import com.zukx.features.mcp.markdown.RichText.Node;
 import com.zukx.features.mcp.markdown.RichText.Text;
@@ -21,9 +22,10 @@ import java.util.regex.Pattern;
  * </ul>
  *
  * <p>Characters that would be read as formatting are backslash-escaped, so every export has one
- * reading. Stage 2 adds the reverse direction. It must accept exactly this dialect, build {@code
- * richText} only from the tags above, and keep the stored {@code richText} of a block whose
- * Markdown comes back unchanged; that way an untouched block round-trips byte for byte.
+ * reading. {@link #toBlock} is the reverse direction: it accepts this dialect, builds {@code
+ * richText} only from the tags above, written as the editor writes them, and leaves all other HTML
+ * as text. A caller that gets a block's own Markdown back unchanged should keep the stored values,
+ * which may be an older spelling of the same appearance.
  */
 public final class RichTextMarkdown {
   /** Character context around a fragment; zero stands for the start or end of the block. */
@@ -33,7 +35,40 @@ public final class RichTextMarkdown {
       Pattern.compile("(?:[a-zA-Z][a-zA-Z0-9]*|#\\d+|#[xX][0-9a-fA-F]+);");
   private static final Pattern DELIMITER_ROW = Pattern.compile("[|: \\-]*-[|: \\-]*");
 
+  static final int MAX_TEXT = 50_000;
+  private static final int MAX_RICH_TEXT = 120_000;
+
   private RichTextMarkdown() {}
+
+  /** What a text block stores; {@code richText} is null when there is no formatting. */
+  public record Content(String text, String richText) {}
+
+  /** The stored form of one block's inline Markdown. */
+  public static Content toBlock(String markdown) {
+    String source = lineFeeds(markdown);
+    if (source.indexOf(0) >= 0) {
+      throw new McpToolFailure("VALIDATION_FAILED", "Text cannot contain a NUL character.");
+    }
+    // Longer than any block could need, so there is no point in reading it.
+    if (source.length() > 2 * MAX_RICH_TEXT) {
+      throw tooLong();
+    }
+    var nodes = RichText.normalize(InlineParser.parse(source));
+    String text = RichText.plainText(nodes);
+    String markup = RichText.write(nodes);
+    String richText = markup.equals(RichText.escapeText(text)) ? null : markup;
+    if (text.codePointCount(0, text.length()) > MAX_TEXT
+        || (richText != null && richText.codePointCount(0, richText.length()) > MAX_RICH_TEXT)) {
+      throw tooLong();
+    }
+    return new Content(text, richText);
+  }
+
+  private static McpToolFailure tooLong() {
+    return new McpToolFailure(
+        "VALIDATION_FAILED",
+        "A block holds at most " + MAX_TEXT + " characters. Split it into several blocks.");
+  }
 
   /**
    * Markdown for a text block. As in the editor, {@code text} is the truth: {@code richText} is
@@ -120,11 +155,11 @@ public final class RichTextMarkdown {
     return opens && closes;
   }
 
-  private static boolean leftFlanking(char previous, char next) {
+  static boolean leftFlanking(char previous, char next) {
     return !space(next) && (!punctuation(next) || space(previous) || punctuation(previous));
   }
 
-  private static boolean rightFlanking(char previous, char next) {
+  static boolean rightFlanking(char previous, char next) {
     return !space(previous) && (!punctuation(previous) || space(next) || punctuation(next));
   }
 
@@ -132,7 +167,7 @@ public final class RichTextMarkdown {
     return c == NONE || c == '\n' || c == '\t' || c == '\f' || Character.isSpaceChar(c);
   }
 
-  private static boolean punctuation(char c) {
+  static boolean punctuation(char c) {
     return switch (Character.getType(c)) {
       case Character.CONNECTOR_PUNCTUATION,
               Character.DASH_PUNCTUATION,
