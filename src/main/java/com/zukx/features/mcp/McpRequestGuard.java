@@ -2,10 +2,12 @@ package com.zukx.features.mcp;
 
 import com.zukx.features.engagement.api.EngagementErrors.RateLimitedException;
 import com.zukx.features.mcp.auth.McpCaller;
+import io.quarkiverse.mcp.server.runtime.ConnectionManager;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.filters.Filters;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.vertx.core.Handler;
+import io.vertx.core.http.HttpMethod;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
@@ -13,16 +15,21 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Bounds what an agent can make the server hold. The MCP library accepts any request the global
  * limits allow and keeps what a handshake sends, so the bounds are applied here, to the MCP
- * endpoint only and after authentication.
+ * endpoint only and after authentication: the size of a request, how many an account makes, and,
+ * with {@link McpSessions}, how many sessions and open requests it holds.
  */
 @ApplicationScoped
 public class McpRequestGuard {
   private static final String ENDPOINT = "/mcp";
+  private static final String SESSION_HEADER = "Mcp-Session-Id";
+  private static final long OPEN_RETRY_SECONDS = 5;
   // Behind Quarkus authorization (100), so only a request with a valid token gets this far.
   private static final int ADMIT = 50;
   private static final int INSPECT = 40;
@@ -35,6 +42,8 @@ public class McpRequestGuard {
   private static final Set<String> KEPT_METHODS = Set.of("initialize", "subscriptions/listen");
 
   @Inject McpRateLimiter limiter;
+  @Inject McpSessions sessions;
+  @Inject ConnectionManager connections;
 
   private final long bodyLimit;
   private final Handler<RoutingContext> body;
@@ -67,6 +76,17 @@ public class McpRequestGuard {
       tooMany(context, limited.retryAfterSeconds());
       return;
     }
+    // Only the Streamable HTTP endpoint is served: the library's older SSE transport, below it,
+    // holds
+    // a connection per stream.
+    String path = context.normalizedPath();
+    if (!path.equals(ENDPOINT) && !path.equals(ENDPOINT + "/")) {
+      refuse(context, 404);
+      return;
+    }
+    if (!hold(context, caller.account())) {
+      return;
+    }
     String length = context.request().getHeader("Content-Length");
     if (length != null && Long.parseLong(length) > bodyLimit) {
       context.response().putHeader("Connection", "close");
@@ -75,6 +95,44 @@ public class McpRequestGuard {
     }
     // Reads the body now, counting a chunked one as it arrives; the library's reader then skips it.
     body.handle(context);
+  }
+
+  /** Takes one of the account's places for this request and watches for the session it opens. */
+  private boolean hold(RoutingContext context, UUID account) {
+    if (context.response().closed()) {
+      return false;
+    }
+    if (!sessions.enter(account)) {
+      tooMany(context, OPEN_RETRY_SECONDS);
+      return false;
+    }
+    String presented = context.request().getHeader(SESSION_HEADER);
+    if (presented != null) {
+      sessions.used(account, presented);
+    }
+    // Without a live session the library creates a connection for the request.
+    boolean connects =
+        context.request().method() == HttpMethod.POST
+            && (presented == null || !connections.has(presented));
+    context.addHeadersEndHandler(
+        done -> {
+          String issued = context.response().headers().get(SESSION_HEADER);
+          if (issued != null) {
+            sessions.opened(account, issued);
+          }
+        });
+    var finished = new AtomicBoolean();
+    context.addEndHandler(
+        done -> {
+          // A response that is both ended and closed can report twice.
+          if (finished.compareAndSet(false, true)) {
+            sessions.leave(account);
+            if (connects) {
+              sessions.discardAbandoned();
+            }
+          }
+        });
+    return true;
   }
 
   private void inspect(RoutingContext context) {

@@ -14,11 +14,15 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.StreamSupport;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,6 +90,53 @@ class McpResourceLimitsTest {
   }
 
   @Test
+  void anAccountHoldsAtMostTenSessionsAndTheOldestGoesFirst() throws Exception {
+    UUID author = world.reader();
+    var first = client(author);
+    var second = client(author);
+    var other = client(world.reader());
+    String theirs = open(other);
+    long before = held();
+    var sessions = new ArrayList<String>();
+    for (int i = 0; i < 12; i++) {
+      sessions.add(open(i % 2 == 0 ? first : second));
+    }
+    assertEquals(10, held() - before);
+    assertTrue(!holds(sessions.get(0)) && !holds(sessions.get(1)));
+    assertTrue(holds(sessions.get(2)) && holds(sessions.get(11)) && holds(theirs));
+
+    // Using a session keeps it: the next one to go is the one left alone longest.
+    first.session(sessions.get(2));
+    first.request("ping", "{}");
+    first.session(null);
+    open(first);
+    assertTrue(holds(sessions.get(2)) && !holds(sessions.get(3)));
+
+    // An evicted client carries on: an unknown session id is accepted.
+    second.session(sessions.get(0));
+    assertTrue(second.request("tools/list", "{}").has("result"));
+    assertEquals(10, held() - before);
+  }
+
+  @Test
+  void aMessageThatNeverInitializesLeavesNoSession() throws Exception {
+    var client = client(world.reader());
+    long before = held();
+    for (String body :
+        new String[] {
+          "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}",
+          "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}",
+          "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\","
+              + "\"params\":{\"protocolVersion\":\"2025-11-25\",\"clientInfo\":\"agent\"}}",
+          "{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"ping\"}",
+          "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"nonsense\"}"
+        }) {
+      client.send(client.post(body).build());
+    }
+    assertEquals(before, held());
+  }
+
+  @Test
   void refusesABodyOverTwoMegabytes() throws Exception {
     var client = client(world.reader());
     client.connect();
@@ -135,5 +186,59 @@ class McpResourceLimitsTest {
     assertEquals(429, first.send(stream).statusCode());
     var other = client(world.reader());
     assertEquals(200, other.send(other.post(ping(0)).build()).statusCode());
+  }
+
+  @Test
+  void holdsAtMostTwentyRequestsOpenForAnAccount() throws Exception {
+    UUID author = world.reader();
+    String token = AgentTokens.create(world, author).value();
+    var client = new McpClient(base, token);
+    client.connect();
+    var get =
+        HttpRequest.newBuilder(base.resolve("/mcp"))
+            .header("Authorization", "Bearer " + token)
+            .header("Accept", "text/event-stream")
+            .header("Mcp-Session-Id", client.session())
+            .header("Mcp-Protocol-Version", McpClient.STATEFUL_VERSION)
+            .build();
+    var streams = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    try {
+      var waiting = new ArrayList<CompletableFuture<?>>();
+      for (int i = 0; i < 20; i++) {
+        waiting.add(streams.sendAsync(get, BodyHandlers.ofInputStream()));
+      }
+      Thread.sleep(500);
+      var refused = client.send(client.post(ping(0)).build());
+      assertEquals(429, refused.statusCode());
+      assertTrue(refused.headers().firstValue("Retry-After").isPresent());
+    } finally {
+      streams.shutdownNow();
+    }
+    int status = 0;
+    for (int i = 0; i < 50 && status != 200; i++) {
+      Thread.sleep(100);
+      status = client.send(client.post(ping(0)).build()).statusCode();
+    }
+    assertEquals(200, status, "closing the streams frees their places");
+  }
+
+  @Test
+  void theOldSseTransportIsNotServed() throws Exception {
+    String token = AgentTokens.create(world, world.reader()).value();
+    var client = new McpClient(base, token);
+    long before = held();
+    var stream =
+        HttpRequest.newBuilder(base.resolve("/mcp/sse"))
+            .header("Authorization", "Bearer " + token)
+            .header("Accept", "text/event-stream")
+            .build();
+    var http = HttpClient.newHttpClient();
+    try {
+      var response = http.send(stream, BodyHandlers.ofInputStream());
+      assertEquals(404, response.statusCode());
+    } finally {
+      http.shutdownNow();
+    }
+    assertEquals(before, held());
   }
 }
