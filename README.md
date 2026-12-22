@@ -9,6 +9,8 @@ See `.env.example` for the runtime settings. Add a random service signing
 key to the ignored `.env` and use that same key in the frontend. Keep the
 exact Google redirect URI registered for your frontend origin.
 
+AI agents such as Claude Code and Codex connect to the MCP server at `/mcp`; see [docs/mcp.md](docs/mcp.md).
+
 Start local infrastructure, initialize the private bucket, and run Quarkus:
 
 ```sh
